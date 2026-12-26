@@ -8,7 +8,25 @@ public final class Names {
 	public static final List<String> YEAR_LEVELS = List.of("1st Year (Freshman)", "2nd Year (Sophomore)",
 			"3rd Year (Junior)", "4th Year (Senior)");
 
+	public static final List<String> PROGRAMS = List.of("Bachelor of Science in Information Technology",
+			"Bachelor of Science in Computer Science", "Bachelor of Science in Computer Engineering");
+
 	private Names() {
+	}
+
+	/** "Bachelor of Science in Information Technology" becomes "Information Technology". */
+	public static String shortProgram(String program) {
+		return program.replace("Bachelor of Science in ", "");
+	}
+
+	/** "IT", "CS" or "CpE", for narrow columns. */
+	public static String programCode(String program) {
+		return switch (shortProgram(program)) {
+		case "Information Technology" -> "IT";
+		case "Computer Science" -> "CS";
+		case "Computer Engineering" -> "CpE";
+		default -> shortProgram(program);
+		};
 	}
 
 	/** "Reyes, Ana C." */

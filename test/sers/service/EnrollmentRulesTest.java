@@ -24,6 +24,7 @@ import sers.model.NextTerm;
 import sers.model.Refund;
 import sers.model.Student;
 import sers.model.Term;
+import sers.model.Waiting;
 import sers.util.Checks;
 
 /** The enrollment rules. */
@@ -101,6 +102,63 @@ class EnrollmentRulesTest extends RulesTestBase {
 
 		sql("UPDATE courses SET slots = 2 WHERE coursecode = 'BSIT101'");
 		EnrollmentService.accept(newest(second).id());
+	}
+
+	@Test
+	void aDecisionCanBeUndoneUntilSomethingDependsOnIt() throws SQLException {
+		int id = newest(enrolled(YEAR1)).id();
+		EnrollmentService.undoDecision(id);
+		assertEquals(1, EnrollmentService.list(Enrollment.PENDING, ALL).size());
+		refused("already waiting", () -> EnrollmentService.undoDecision(id));
+
+		EnrollmentService.reject(id, "Missing papers");
+		EnrollmentService.undoDecision(id);
+		assertNull(EnrollmentService.list(Enrollment.PENDING, ALL).get(0).enrollment().note(), "the reason is gone too");
+
+		EnrollmentService.accept(id);
+		GradeService.save(Map.of(EnrollmentService.courses(id).get(0).id(), "2.00"));
+		refused("no longer be undone", () -> EnrollmentService.undoDecision(id));
+	}
+
+	@Test
+	void anIrregularStudentsAcceptanceCanBeUndoneUntilCoursesAreChosen() throws SQLException {
+		int id = irregularReadyForCourses().id();
+		EnrollmentService.undoDecision(id);
+		EnrollmentService.accept(id);
+		EnrollmentService.addCourse(id, course("BSIT101", Term.FIRST).id());
+		refused("no longer be undone", () -> EnrollmentService.undoDecision(id));
+		EnrollmentService.finishCourses(id);
+		refused("no longer be undone", () -> EnrollmentService.undoDecision(id));
+	}
+
+	@Test
+	void theHomePageCountsWhatIsWaiting() throws SQLException {
+		regular();
+		irregularReadyForCourses();
+		EnrollmentService.reject(newest(apply("Regular", YEAR1, 1000)).id(), "");
+		Student student = enrolled(YEAR1);
+		List<EnrolledCourse> courses = EnrollmentService.courses(newest(student).id());
+		assertEquals(new Waiting(1, 1, courses.size(), 0, 1), OverviewService.waiting());
+		assertEquals(Map.of(IT, Map.of("1st Year", 1)), OverviewService.enrolled());
+
+		EnrollmentService.requestDrop(courses.get(0).id(), "Moved");
+		assertEquals(1, OverviewService.waiting().drops());
+		EnrollmentService.decideDrop(EnrollmentService.dropRequests().get(0), true);
+		for (EnrolledCourse course : courses.subList(1, courses.size())) {
+			GradeService.save(Map.of(course.id(), "2.00"));
+		}
+		assertEquals(0, OverviewService.waiting().classes(), "a dropped course needs no grade");
+	}
+
+	@Test
+	void classesAreAlmostFullWhenATenthOfTheSeatsIsLeft() throws SQLException {
+		int id = newest(enrolled(YEAR1)).id();
+		assertEquals(0, OverviewService.almostFull().size());
+		int first = EnrollmentService.courses(id).get(0).course().id();
+		sql("UPDATE courses SET slots = 1 WHERE courseid = " + first);
+		assertEquals(List.of(first), OverviewService.almostFull().stream().map(Course::id).toList());
+		openTerm("2024-2025", Term.SECOND);
+		assertEquals(0, OverviewService.almostFull().size(), "only this semester's classes count");
 	}
 
 	@Test

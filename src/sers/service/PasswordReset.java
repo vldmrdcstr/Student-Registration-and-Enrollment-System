@@ -21,7 +21,7 @@ public final class PasswordReset {
 		}
 		Student student = Database.read(con -> StudentData.find(con, studentID));
 		if (student == null) {
-			throw new RuleException("This username does not exist");
+			throw new RuleException("There is no student with that ID.");
 		}
 		String newCode = Passwords.randomCode();
 		try {

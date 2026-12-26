@@ -14,9 +14,9 @@ import sers.model.Term;
 public final class PaymentData {
 
 	/** Courses not dropped, plus miscellaneous fees (the ?). A rejected application costs nothing. */
-	private static final String CHARGES = "CASE WHEN e.status = 'Rejected' THEN 0 ELSE ? + (SELECT COALESCE(SUM(ac.fee), 0) "
+	static final String CHARGES = "CASE WHEN e.status = 'Rejected' THEN 0 ELSE ? + (SELECT COALESCE(SUM(ac.fee), 0) "
 			+ "FROM applicant_courses ac WHERE ac.enrollmentid = e.enrollmentid AND ac.coursestatus <> 'Dropped') END";
-	private static final String PAID = "(SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.enrollmentid = e.enrollmentid)";
+	static final String PAID = "(SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.enrollmentid = e.enrollmentid)";
 
 	private PaymentData() {
 	}

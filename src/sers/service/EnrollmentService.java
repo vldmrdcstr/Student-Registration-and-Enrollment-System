@@ -20,7 +20,6 @@ import sers.model.EnrolledCourse;
 import sers.model.Enrollment;
 import sers.model.EnrollmentRow;
 import sers.model.Filter;
-import sers.model.Metrics;
 import sers.model.NextTerm;
 import sers.model.Settings;
 import sers.model.Student;
@@ -36,7 +35,7 @@ public final class EnrollmentService {
 	// ---- Lists ----
 
 	public static List<EnrollmentRow> list(String status, Filter filter) throws SQLException {
-		return Database.read(con -> EnrollmentData.list(con, status, filter));
+		return Database.read(con -> EnrollmentData.list(con, status, filter, PaymentService.MISCELLANEOUS));
 	}
 
 	/** All of a student's semesters, newest first. */
@@ -50,11 +49,6 @@ public final class EnrollmentService {
 
 	public static List<DropRequest> dropRequests() throws SQLException {
 		return Database.read(EnrollmentData::dropRequests);
-	}
-
-	/** Dashboard counts for the current school year. A null semester means both. */
-	public static Metrics metrics(String semester) throws SQLException {
-		return Database.read(con -> EnrollmentData.metrics(con, SettingsData.load(con).term().schoolYear(), semester));
 	}
 
 	// ---- Approving and rejecting ----
@@ -97,6 +91,23 @@ public final class EnrollmentService {
 			return enrollment;
 		});
 		Emails.rejected(Database.read(con -> StudentData.ofEnrollment(con, enrollmentID)), rejected, note);
+	}
+
+	/** Puts an application that was just accepted or rejected back on the waiting list, and tells the student. */
+	public static void undoDecision(int enrollmentID) throws SQLException {
+		Enrollment undone = Database.inTransaction(con -> {
+			Enrollment enrollment = EnrollmentData.lock(con, enrollmentID);
+			if (enrollment == null || enrollment.status().equals(Enrollment.PENDING)) {
+				throw new RuleException("This application is already waiting for a decision.");
+			}
+			boolean chosen = enrollment.status().equals(Enrollment.COURSE_PENDING) && !EnrollmentData.courses(con, enrollmentID).isEmpty();
+			if (chosen || EnrollmentData.hasProgress(con, enrollmentID) || !enrollment.isRegular() && enrollment.isEnrolled()) {
+				throw new RuleException("This can no longer be undone, because the student's courses or grades changed since.");
+			}
+			EnrollmentData.setStatus(con, enrollmentID, Enrollment.PENDING, null);
+			return enrollment;
+		});
+		Emails.decisionUndone(Database.read(con -> StudentData.ofEnrollment(con, enrollmentID)), undone);
 	}
 
 	private static Enrollment lockWithStatus(Connection con, int enrollmentID, String status, String otherwise) throws SQLException {

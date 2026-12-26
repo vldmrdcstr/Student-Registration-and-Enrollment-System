@@ -1,7 +1,7 @@
 # Frances University: Student Registration and Enrollment System
 
 A desktop app for registering and enrolling students, made as a school project (Group 1, 2024).
-It is written in Java with Swing (Eclipse WindowBuilder) and stores its data in PostgreSQL.
+It is written in Java with Swing and stores its data in PostgreSQL.
 
 **Students** can apply, sign in, enroll again every semester, see their schedule, grades, certificate of registration
 and fees, pay in parts, see their payment history, edit their profile, ask to drop a course, and reset their
@@ -14,7 +14,7 @@ prerequisites, enter grades, choose courses for irregular students, approve drop
 
 - Java 21 or newer
 - PostgreSQL (made and tested with version 17)
-- Eclipse with WindowBuilder, if you want to edit the screens visually
+- Eclipse. The student screens were drawn with its WindowBuilder; the others are written by hand (see below).
 
 The libraries are already in `lib/`.
 
@@ -53,7 +53,11 @@ anywhere else in the project.
 1. In Eclipse: **File > Import > General > Existing Projects into Workspace**, then choose this folder.
 2. Open `src/sers/App.java`, right-click, and choose **Run As > Java Application**.
 3. The first time, the app asks you to choose the administrator password. The username is `admin`.
-4. Sign in as `admin` and open **Enrollment Settings** to set the school year, semester and dates.
+4. Sign in as `admin` and open **Settings** to set the school year, semester and dates.
+
+The sign-in and administrator windows open full screen and fit any size from about 1024 x 700. In a small window the
+menu on the left only shows icons. Click a column's name to sort by it. **Ctrl+F** goes to the search box and **F5**
+reads the page again.
 
 If Windows complains that a path is too long, move the project to a shorter folder such as `C:\Projects\SERS`.
 
@@ -61,6 +65,8 @@ If Windows complains that a path is too long, move the project to a shorter fold
 
 - Students can only enroll in the semester that is open, between the opening and closing dates.
 - One person cannot apply twice. A rejected applicant sees the reason and can apply again.
+- After accepting or rejecting somebody, the administrator can still press **Undo**, unless the student already has
+  chosen courses, grades or a dropped course. The student gets an email about the decision and another one about the undo.
 - Each course has a limited number of slots. A full or closed course takes nobody else.
 - Irregular students cannot get two courses at the same time, the same course twice, or too many units.
 - Returning students must pay their old balance first, and all their grades must be in.
@@ -93,13 +99,19 @@ Each layer only uses the ones below it.
 | Folder in `src/sers/` | What it does |
 | --- | --- |
 | `ui` | The screens. They show things and pass on clicks. No rules, no SQL. |
-| `ui/parts` | Small windows and helpers the screens share |
+| `ui/admin` | The administrator's window, with one class for each page |
+| `ui/look` | Colours, fonts, buttons, lists and layouts for the sign-in and administrator screens |
+| `ui/parts` | Small windows and helpers the student screens use |
 | `service` | The rules: who may enroll, drop or pay. No windows, no SQL. |
 | `data` | The only place with SQL |
 | `model` | Plain objects such as `Student`, `Course` and `Enrollment` |
 | `util` | Settings file, form checks and names |
 
 `src/images` has the pictures, `database` the SQL files, and `test` the automatic tests.
+
+`LoginPage` and everything in `ui/admin` and `ui/look` are written by hand, because WindowBuilder places things at
+fixed positions and these screens have to stretch. To change a colour or a font everywhere, edit
+`src/sers/ui/look/Theme.java`. `StudentPage` and `RegistrationPage` can still be opened in WindowBuilder.
 
 ## Running the tests
 
@@ -116,8 +128,8 @@ The enrollment rule tests **delete all students**, so they are skipped unless th
 - Changing a grade later does not undo an enrollment that was already approved.
 - Only the administrator can enter grades; there are no teacher accounts.
 - There is no waiting list, leave of absence or full withdrawal.
-- An irregular student's courses cannot be added to after **Finish** is clicked.
-- The windows have a fixed size and do not resize.
+- An irregular student's courses cannot be added to after **Finish and enroll** is pressed.
+- The student and application form windows still have the old look and a fixed size.
 - Payments are only recorded; no real money is processed.
 - The app connects straight to the database, so anyone who has `config.properties` can read all the data.
   That is fine for a school project, but not for a real school.

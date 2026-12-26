@@ -3,16 +3,14 @@ package sers.data;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
+import sers.model.Balance;
 import sers.model.DropRequest;
 import sers.model.EnrolledCourse;
 import sers.model.Enrollment;
 import sers.model.EnrollmentRow;
 import sers.model.Filter;
-import sers.model.Metrics;
 import sers.model.Term;
 
 /** SQL for enrollments (one per student per semester) and the courses in them. */
@@ -62,36 +60,28 @@ public final class EnrollmentData {
 				+ "yearlvl = ?, type = ?, block = ? WHERE enrollmentid = ?", yearLevel, type, block, enrollmentID);
 	}
 
+	/** True if something already depends on the student being enrolled: a grade, or a course they dropped or asked to drop. */
+	public static boolean hasProgress(Connection con, int enrollmentID) throws SQLException {
+		return Database.number(con, "SELECT COUNT(*) FROM applicant_courses WHERE enrollmentid = ? "
+				+ "AND (grade IS NOT NULL OR coursestatus <> 'Active')", enrollmentID) > 0;
+	}
+
 	public static void setStatus(Connection con, int enrollmentID, String status, String note) throws SQLException {
 		Database.update(con, "UPDATE enrollments SET status = ?, note = ? WHERE enrollmentid = ?", status, note, enrollmentID);
 	}
 
 	/** The administrator's lists. */
-	public static List<EnrollmentRow> list(Connection con, String status, Filter f) throws SQLException {
+	public static List<EnrollmentRow> list(Connection con, String status, Filter f, int miscellaneous) throws SQLException {
 		return Database.list(con, "SELECT " + COLUMNS + ", " + StudentData.COLUMNS + ", "
-				+ "(SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.enrollmentid = e.enrollmentid) AS paid, "
+				+ PaymentData.CHARGES + " AS charges, " + PaymentData.PAID + " AS paid, "
 				+ "EXISTS (SELECT 1 FROM enrollments old WHERE old.applicantid = e.applicantid AND old.status = 'Enrolled' "
 				+ "AND old.enrollmentid <> e.enrollmentid) AS returning_student" + FROM
 				+ "WHERE e.status = ? AND (CAST(? AS text) IS NULL OR a.program = ?) "
 				+ "AND (CAST(? AS text) IS NULL OR e.yearlvl = ?) AND (CAST(? AS text) IS NULL OR e.semester = ?) "
 				+ "AND (CAST(? AS text) IS NULL OR e.type = ?) ORDER BY e.enrollmentid",
-				rs -> new EnrollmentRow(read(rs), StudentData.read(rs), rs.getInt("paid"), rs.getBoolean("returning_student")),
-				status, f.program(), f.program(), f.yearLevel(), f.yearLevel(), f.semester(), f.semester(), f.type(), f.type());
-	}
-
-	/** Dashboard counts for one school year. A null semester means both. */
-	public static Metrics metrics(Connection con, String schoolYear, String semester) throws SQLException {
-		String where = "WHERE e.schoolyear = ? AND (CAST(? AS text) IS NULL OR e.semester = ?) ";
-		return new Metrics(
-				counts(con, "SELECT a.program, COUNT(*)" + FROM + where + "GROUP BY a.program", schoolYear, semester, semester),
-				counts(con, "SELECT LEFT(e.yearlvl, 8), COUNT(*)" + FROM + where + "AND e.status = 'Enrolled' GROUP BY 1",
-						schoolYear, semester, semester));
-	}
-
-	private static Map<String, Integer> counts(Connection con, String sql, Object... params) throws SQLException {
-		Map<String, Integer> counts = new LinkedHashMap<>();
-		Database.list(con, sql, rs -> counts.put(rs.getString(1), rs.getInt(2)), params);
-		return counts;
+				rs -> new EnrollmentRow(read(rs), StudentData.read(rs), new Balance(rs.getInt("charges"), rs.getInt("paid")),
+						rs.getBoolean("returning_student")),
+				miscellaneous, status, f.program(), f.program(), f.yearLevel(), f.yearLevel(), f.semester(), f.semester(), f.type(), f.type());
 	}
 
 	// ---- Courses in an enrollment ----

@@ -45,6 +45,12 @@ final class Emails {
 				+ "If you made a payment, please visit the cashier's office to process your refund." + BYE);
 	}
 
+	static void decisionUndone(Student student, Enrollment enrollment) {
+		Mailer.sendInBackground(student.email(), "Correction: Your Application Is Still Being Reviewed", "Dear " + student.firstLast() + ",\n"
+				+ "Please ignore our last email about your application for the " + enrollment.term()
+				+ ". It was sent by mistake, and we are still reviewing your application. We will email you again once it is decided." + BYE);
+	}
+
 	static void dropDecision(Student student, String course, boolean approved) {
 		Mailer.sendInBackground(student.email(), "Your Request to Drop " + course, "Dear " + student.firstLast() + ",\n"
 				+ "Your request to drop " + course + " was " + (approved ? "approved" : "not approved") + ". "

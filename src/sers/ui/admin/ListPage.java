@@ -1,0 +1,109 @@
+package sers.ui.admin;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.function.Function;
+
+import javax.swing.JPanel;
+
+import sers.ui.look.Choice;
+import sers.ui.look.Details;
+import sers.ui.look.ListCard;
+import sers.ui.look.ListTable;
+import sers.ui.look.Stack;
+import sers.ui.look.TextBox;
+
+/** A page with a searchable list, and the details of the selected item next to it. */
+abstract class ListPage<T> extends Page {
+
+	private static final int WIDE = 330, NARROW = 296;
+
+	final ListTable<T> list;
+	final TextBox search;
+	final Details details = new Details(WIDE);
+	private final ListCard card;
+	private final JPanel tools = Stack.across(12);
+	private final List<Choice<String>> filters;
+	private boolean clearing;
+
+	/** The first text is the hint in the search box; the other two are shown when the list is empty. */
+	ListPage(AdminWindow window, Function<T, Object> identity, String hint, String nothing, String nothingHint, List<Choice<String>> filters) {
+		super(window);
+		this.filters = filters;
+		list = new ListTable<>(identity);
+		search = new TextBox(hint);
+		search.setMaximumSize(new Dimension(360, 100));
+		card = new ListCard(list, nothing, nothingHint, this::showEverything);
+		tools.add(search, Stack.GROW);
+		for (Choice<String> filter : filters) {
+			tools.add(filter);
+			filter.addActionListener(e -> {
+				if (!clearing) {
+					window.attempt(this::refresh);
+				}
+			});
+		}
+		search.onChange(() -> {
+			if (!clearing) {
+				list.search(search.getText());
+			}
+		});
+		list.onChange(this::selectionChanged);
+		add(tools, BorderLayout.NORTH);
+		add(card, BorderLayout.CENTER);
+		add(details, BorderLayout.EAST);
+	}
+
+	/** Reads the items that match the filters. */
+	abstract List<T> load() throws SQLException;
+
+	/** Fills in the details of the selected item, which is never null. */
+	abstract void describe(T item, Details to);
+
+	/** Puts a button at the right end of the row with the search box. */
+	final void tool(Component button) {
+		Stack.space(tools);
+		tools.add(button);
+	}
+
+	@Override
+	void refresh() throws SQLException {
+		list.show(load());
+	}
+
+	private void showEverything() {
+		clearing = true;
+		search.setText("");
+		filters.forEach(f -> f.setSelectedIndex(0));
+		clearing = false;
+		list.search("");
+		window.attempt(this::refresh);
+	}
+
+	private void selectionChanged() {
+		card.update(!search.getText().isBlank() || filters.stream().anyMatch(f -> f.getSelectedIndex() > 0));
+		T item = list.selected();
+		details.setVisible(item != null);
+		if (item != null) {
+			details.clear();
+			describe(item, details);
+		}
+		revalidate();
+	}
+
+	@Override
+	void fit(boolean compact) {
+		details.setWide(compact ? NARROW : WIDE);
+		list.setNarrow(compact);
+		selectionChanged();
+	}
+
+	@Override
+	void find() {
+		search.requestFocusInWindow();
+		search.selectAll();
+	}
+}
