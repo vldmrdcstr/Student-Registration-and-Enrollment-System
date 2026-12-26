@@ -191,6 +191,8 @@ public class StudentPage extends JFrame {
 				Tables.fill(table, kept, c -> new Object[] { c.course().code(), c.course().name(), c.course().yearLevel(),
 						c.course().units(), c.fee() });
 			}
+			// The certificate is printed as it looks on the screen, so every course has to fit without scrolling
+			table_1.setRowHeight(Math.clamp(165 / Math.max(1, kept.size()), 15, 43));
 		});
 	}
 
@@ -1431,28 +1433,28 @@ public class StudentPage extends JFrame {
 		lblProgram.setHorizontalAlignment(SwingConstants.LEFT);
 		lblProgram.setForeground(Color.BLACK);
 		lblProgram.setFont(new Font("Book Antiqua", Font.BOLD, 16));
-		lblProgram.setBounds(606, 131, 111, 25);
+		lblProgram.setBounds(560, 131, 111, 25);
 		panelCOR.add(lblProgram);
 		
 		JLabel lblSemester_1 = new JLabel("SEMESTER:");
 		lblSemester_1.setHorizontalAlignment(SwingConstants.LEFT);
 		lblSemester_1.setForeground(Color.BLACK);
 		lblSemester_1.setFont(new Font("Book Antiqua", Font.BOLD, 16));
-		lblSemester_1.setBounds(606, 167, 111, 25);
+		lblSemester_1.setBounds(560, 167, 111, 25);
 		panelCOR.add(lblSemester_1);
 		
-		JLabel lblNameCOR_1_1 = new JLabel(semester.toUpperCase());
+		JLabel lblNameCOR_1_1 = new JLabel(enrollment.term().toString().toUpperCase());
 		lblNameCOR_1_1.setHorizontalAlignment(SwingConstants.LEFT);
 		lblNameCOR_1_1.setForeground(Color.BLACK);
 		lblNameCOR_1_1.setFont(new Font("Book Antiqua", Font.BOLD, 16));
-		lblNameCOR_1_1.setBounds(727, 167, 367, 25);
+		lblNameCOR_1_1.setBounds(675, 167, 435, 25);
 		panelCOR.add(lblNameCOR_1_1);
 		
 		JLabel lblStudIDCOR_1_1 = new JLabel(programYear.toUpperCase());
 		lblStudIDCOR_1_1.setHorizontalAlignment(SwingConstants.LEFT);
 		lblStudIDCOR_1_1.setForeground(Color.BLACK);
 		lblStudIDCOR_1_1.setFont(new Font("Book Antiqua", Font.BOLD, 16));
-		lblStudIDCOR_1_1.setBounds(727, 131, 367, 25);
+		lblStudIDCOR_1_1.setBounds(675, 131, 435, 25);
 		panelCOR.add(lblStudIDCOR_1_1);
 		
 		JScrollPane scrollPane_4 = new JScrollPane();
