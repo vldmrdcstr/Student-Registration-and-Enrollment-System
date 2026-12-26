@@ -65,6 +65,19 @@ Every window opens full screen and fits any size from about 1024 x 700. In a sma
 shows icons. **F5** reads the page again. On the lists, click a column's name to sort by it, and press
 **Ctrl+F** to search.
 
+### Make the double-click app
+
+You can also use the app without Eclipse, like any other Windows program:
+
+1. Double-click `build-app.bat`. It needs the Java Development Kit (JDK) 21 or newer, and downloads nothing.
+2. It makes a folder named `Frances University` in your user folder (`C:\Users\<you>`), and offers a shortcut on your Desktop.
+3. Open `Frances University.exe` in that folder. Java is already inside, but PostgreSQL still has to run on the computer.
+
+- **Build it again after every change to the code or upgrade of the database.** The app does not update itself. Close it first.
+- It has its own `config.properties`, copied the first time. If you change your database password, change it there too.
+- It writes error messages to `errors.log` in the same folder, because it has no console like Eclipse.
+- **Do not share the folder as it is:** `config.properties` has your database password. Delete that file and `errors.log` first.
+
 If Windows complains that a path is too long, move the project to a shorter folder such as `C:\Projects\SERS`.
 
 ## The enrollment rules
@@ -138,7 +151,8 @@ Each layer only uses the ones below it.
 | `model` | Plain objects such as `Student`, `Course` and `Enrollment` |
 | `util` | Settings file, form checks and names |
 
-`src/images` has the pictures, `database` the SQL files, and `test` the automatic tests.
+`src/images` has the pictures, `database` the SQL files, `test` the automatic tests, and `tools` the icon of the
+double-click app that `build-app.bat` makes.
 
 All screens are written by hand, because WindowBuilder places things at fixed positions and these screens have to
 stretch. To change a colour or a font everywhere, edit `src/sers/ui/look/Theme.java`.

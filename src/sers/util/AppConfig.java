@@ -14,17 +14,22 @@ public final class AppConfig {
 	private AppConfig() {
 	}
 
+	/** Where the settings have to be. */
+	public static Path file() {
+		return Path.of(System.getProperty("sers.config", "config.properties")).toAbsolutePath().normalize();
+	}
+
 	private static Properties load() {
 		Properties settings = new Properties();
-		Path file = Path.of(System.getProperty("sers.config", "config.properties"));
+		Path file = file();
 		if (Files.exists(file)) {
 			try (Reader reader = Files.newBufferedReader(file)) {
 				settings.load(reader);
 			} catch (IOException e) {
-				System.err.println("Could not read " + file.toAbsolutePath() + ": " + e.getMessage());
+				System.err.println("Could not read " + file + ": " + e.getMessage());
 			}
 		} else {
-			System.err.println("No " + file.toAbsolutePath() + ". Copy config.example.properties to config.properties.");
+			System.err.println("No " + file + ". Copy config.example.properties to config.properties.");
 		}
 		return settings;
 	}
