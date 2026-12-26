@@ -54,8 +54,17 @@ class AcademicRecordTest {
 	void coursesFromBeforeAStudentCameHereAreCredited() {
 		assertEquals(Standing.CREDITED, record(2).standing("A"));
 		assertNull(record(2).problem(C));
-		assertEquals("needs B (not taken yet)", record(1).problem(C), "entered in the 2nd semester, so only A is credited");
+		assertEquals("needs A (not taken yet), B (not taken yet)", record(1).problem(C), "only earlier years are credited");
 		assertEquals(Standing.FAILED, record(2, took(A, "5.00")).standing("A"), "but a result from here counts more");
+	}
+
+	@Test
+	void aCourseCountsWhereItIsStillOffered() {
+		Course closed = new Course(7, "P", "B", "Name", FIRST, "1st Year", "Someone", 3, "Monday", "", "", 750, 40, false, 0);
+		assertEquals(B, Course.firstOffered(List.of(closed, B)).get("B"));
+		assertEquals(B, Course.firstOffered(List.of(B, closed)).get("B"));
+		assertEquals(closed, Course.firstOffered(List.of(closed)).get("B"));
+		assertEquals(List.of(), new AcademicRecord(List.of(closed, B), List.of(), Map.of(), 0).skippedBefore(1));
 	}
 
 	@Test

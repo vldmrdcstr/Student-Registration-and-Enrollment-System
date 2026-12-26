@@ -114,14 +114,6 @@ public final class EnrollmentData {
 				+ "SELECT ?, courseid, fees FROM courses WHERE courseid = ?", enrollmentID, courseID);
 	}
 
-	/** Gives a regular student every course offered to their program and year level. Returns how many. */
-	public static int addRegularCourses(Connection con, int enrollmentID, String program, String shortYear, String semester)
-			throws SQLException {
-		return Database.update(con, "INSERT INTO applicant_courses (enrollmentid, courseid, fee) SELECT ?, courseid, fees "
-				+ "FROM courses WHERE program = ? AND yearlvl = ? AND semester = ? AND enrollmentstatus = 'Offered' ORDER BY courseid",
-				enrollmentID, program, shortYear, semester);
-	}
-
 	public static void removeCourse(Connection con, int enrollmentID, int courseID) throws SQLException {
 		Database.update(con, "DELETE FROM applicant_courses WHERE enrollmentid = ? AND courseid = ?", enrollmentID, courseID);
 	}

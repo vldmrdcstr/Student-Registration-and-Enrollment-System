@@ -1,5 +1,6 @@
 package sers.service;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import sers.data.EnrollmentData;
 import sers.data.PaymentData;
 import sers.data.SettingsData;
 import sers.data.StudentData;
+import sers.model.AcademicRecord;
 import sers.model.Course;
 import sers.model.Enrollment;
 import sers.model.Filter;
@@ -41,12 +43,20 @@ public final class RegistrationService {
 		});
 	}
 
-	/** What a regular student will take. Refuses if nothing is offered. */
+	/** What a new regular student will take. Refuses if nothing is offered, or if they had to take something else first. */
 	public static List<Course> regularCourses(String program, String yearLevel, Term term) throws SQLException {
-		List<Course> courses = Database.read(con -> CourseData.list(con,
-				new Filter(program, Names.shortYear(yearLevel), term.semester(), null), true));
+		return Database.read(con -> regularCourses(con, program, yearLevel, term));
+	}
+
+	private static List<Course> regularCourses(Connection con, String program, String yearLevel, Term term) throws SQLException {
+		List<Course> courses = CourseData.list(con, new Filter(program, Names.shortYear(yearLevel), term.semester(), null), true);
 		if (courses.isEmpty()) {
 			throw noCourses(program, yearLevel, term);
+		}
+		AcademicRecord nothingYet = GradeService.record(con, 0, program, term, Names.position(yearLevel, term.semester()));
+		String problem = EnrollmentService.blockProblem(con, nothingYet, program, yearLevel, term);
+		if (problem != null) {
+			throw new RuleException(problem + " Please choose Irregular. The registrar will choose your courses with you.");
 		}
 		return courses;
 	}
@@ -65,9 +75,10 @@ public final class RegistrationService {
 			Term term = SettingsService.openTerm(SettingsData.load(con)); // it may have closed since the form was opened
 			Student student = StudentData.insert(con, form, hash);
 			int enrollmentID = EnrollmentData.insert(con, student.id(), term, form.get("yearlvl"), form.get("type"), form.get("block"));
-			if (form.get("type").equals(Enrollment.REGULAR) && EnrollmentData.addRegularCourses(con, enrollmentID,
-					student.program(), Names.shortYear(form.get("yearlvl")), term.semester()) == 0) {
-				throw noCourses(student.program(), form.get("yearlvl"), term);
+			if (form.get("type").equals(Enrollment.REGULAR)) {
+				for (Course course : regularCourses(con, student.program(), form.get("yearlvl"), term)) {
+					EnrollmentData.addCourse(con, enrollmentID, course.id());
+				}
 			}
 			if (payment > 0) {
 				PaymentService.checkInitialPayment(payment, form.get("type"),

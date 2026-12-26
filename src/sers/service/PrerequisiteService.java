@@ -2,7 +2,6 @@ package sers.service;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -57,12 +56,7 @@ public final class PrerequisiteService {
 		}
 	}
 
-	/** Each course code of a program once, at the earliest place it is offered. */
 	private static Map<String, Course> firstOffered(Connection con, String program) throws SQLException {
-		Map<String, Course> first = new LinkedHashMap<>();
-		for (Course course : CourseData.list(con, new Filter(program, null, null, null), false)) {
-			first.merge(course.code(), course, (a, b) -> b.position() < a.position() ? b : a);
-		}
-		return first;
+		return Course.firstOffered(CourseData.list(con, new Filter(program, null, null, null), false));
 	}
 }

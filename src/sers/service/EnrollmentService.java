@@ -285,10 +285,19 @@ public final class EnrollmentService {
 		}
 		if (last == null) { // only rejected so far: apply again at the same year level
 			Enrollment rejected = all.get(0);
-			return new NextTerm(term, rejected.program(), rejected.yearLevel(), rejected.type(), null);
+			AcademicRecord nothingYet = GradeService.record(con, applicantID, rejected.program(), term,
+					Names.position(rejected.yearLevel(), term.semester()));
+			String problem = blockProblem(con, nothingYet, rejected.program(), rejected.yearLevel(), term);
+			return new NextTerm(term, rejected.program(), rejected.yearLevel(),
+					problem == null ? rejected.type() : Enrollment.IRREGULAR, problem);
 		}
 		AcademicRecord record = GradeService.record(con, applicantID, last.program(), term, last.position());
 		String yearLevel = yearLevelAfter(last, record);
+		List<Course> offered = CourseData.list(con, new Filter(last.program(), null, term.semester(), null), true);
+		if (!offered.isEmpty() && offered.stream().noneMatch(record::canProgressWith)) {
+			throw new RuleException("There is nothing you can take in the " + term + ". You still need "
+					+ record.describe(record.unfinished()) + ". Please enroll again when it is offered.");
+		}
 		String whyIrregular = whyIrregular(con, record, last, yearLevel, term);
 		return new NextTerm(term, last.program(), yearLevel, whyIrregular == null ? last.type() : Enrollment.IRREGULAR, whyIrregular);
 	}
@@ -317,13 +326,16 @@ public final class EnrollmentService {
 	private static String whyIrregular(Connection con, AcademicRecord record, Enrollment last, String yearLevel, Term term)
 			throws SQLException {
 		List<String> behind = new ArrayList<>(record.toRetake());
-		if (!last.isRegular()) { // regular students always take the whole block, so they cannot have skipped anything
-			behind.addAll(record.skippedBefore(Names.position(yearLevel, term.semester())));
-		}
+		behind.addAll(record.skippedBefore(Names.position(yearLevel, term.semester())));
 		if (!behind.isEmpty()) {
 			return "You still need to pass " + record.describe(behind) + ".";
 		}
-		List<Course> offered = CourseData.list(con, new Filter(last.program(), Names.shortYear(yearLevel), term.semester(), null), true);
+		return blockProblem(con, record, last.program(), yearLevel, term);
+	}
+
+	/** Why a student with this record cannot take the courses of a regular block, or null if they can. */
+	static String blockProblem(Connection con, AcademicRecord record, String program, String yearLevel, Term term) throws SQLException {
+		List<Course> offered = CourseData.list(con, new Filter(program, Names.shortYear(yearLevel), term.semester(), null), true);
 		List<Course> block = notTaken(offered, record);
 		for (Course course : block) {
 			String problem = record.problem(course);

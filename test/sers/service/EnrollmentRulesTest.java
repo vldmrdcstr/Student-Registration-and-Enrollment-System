@@ -75,8 +75,8 @@ class EnrollmentRulesTest extends RulesTestBase {
 	@Test
 	void initialPaymentHasLimits() throws SQLException {
 		refused("minimum", () -> apply("Regular", YEAR1, 500));
-		refused("total fees are only Php 7750", () -> apply("Regular", YEAR1, 7751));
-		assertEquals(6750, PaymentService.balance(newest(apply("Regular", YEAR1, 1000)).id()).due());
+		refused("total fees are only Php 4750", () -> apply("Regular", YEAR1, 4751));
+		assertEquals(3750, PaymentService.balance(newest(apply("Regular", YEAR1, 1000)).id()).due());
 	}
 
 	@Test
@@ -157,7 +157,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 		Course clash = EnrollmentService.choices(e).stream().map(CourseChoice::course)
 				.filter(c -> c.id() != first.id() && c.timeSlot().overlaps(first.timeSlot())).findFirst().orElseThrow();
 		refused("Schedule conflict", () -> EnrollmentService.addCourse(e.id(), clash.id()));
-		refused("not offered to this student", () -> EnrollmentService.addCourse(e.id(), course("BSIT101", Term.SECOND).id()));
+		refused("not offered to this student", () -> EnrollmentService.addCourse(e.id(), course("BSIT102", Term.SECOND).id()));
 
 		SettingsService.save("2024-2025", Term.FIRST, "", "", "", "5");
 		Course free = EnrollmentService.choices(e).stream().map(CourseChoice::course)
@@ -207,10 +207,10 @@ class EnrollmentRulesTest extends RulesTestBase {
 		refused("after your enrollment is approved", () -> PaymentService.pay(waiting, 1000, "Test"));
 		Student student = enrolled(YEAR1);
 		int id = newest(student).id();
-		refused("from 1 to 7750", () -> PaymentService.pay(id, 7751, "Test"));
-		refused("from 1 to 7750", () -> PaymentService.pay(id, -5, "Test"));
-		assertEquals(4750, PaymentService.pay(id, 3000, "Test"));
-		assertEquals(0, PaymentService.pay(id, 4750, "Test"));
+		refused("from 1 to 4750", () -> PaymentService.pay(id, 4751, "Test"));
+		refused("from 1 to 4750", () -> PaymentService.pay(id, -5, "Test"));
+		assertEquals(1750, PaymentService.pay(id, 3000, "Test"));
+		assertEquals(0, PaymentService.pay(id, 1750, "Test"));
 		refused("already fully paid", () -> PaymentService.pay(id, 1, "Test"));
 		assertEquals(2, PaymentService.history(student.id()).size());
 	}
@@ -219,7 +219,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 	void raisingAPriceDoesNotChangeOldBills() throws SQLException {
 		int id = newest(enrolled(YEAR1)).id();
 		sql("UPDATE courses SET fees = 9999");
-		assertEquals(7750, PaymentService.balance(id).due());
+		assertEquals(4750, PaymentService.balance(id).due());
 	}
 
 	@Test
@@ -245,15 +245,15 @@ class EnrollmentRulesTest extends RulesTestBase {
 		Student student = enrolled(YEAR1);
 		refused("already enrolled", () -> EnrollmentService.nextTerm(student.id()));
 		openTerm("2024-2025", Term.SECOND);
-		refused("still owe Php 7750", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
+		refused("still owe Php 4750", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
 		payAll(student);
-		passAll(student); // both semesters list the same courses, so 1st year is finished
+		passAll(student);
 		refused("block", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 4104"));
 
-		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 2104");
-		assertEquals("2nd Year (Sophomore)", second.yearLevel());
+		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104");
+		assertEquals(YEAR1, second.yearLevel());
 		assertTrue(EnrollmentService.courses(second.id()).stream().allMatch(c -> c.course().semester().equals(Term.SECOND)));
-		refused("still being processed", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 2104"));
+		refused("still being processed", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
 		assertTrue(EnrollmentService.list(Enrollment.PENDING, ALL).get(0).returning());
 		EnrollmentService.accept(second.id());
 		assertEquals(2, EnrollmentService.ofStudent(student.id()).size(), "the first semester is kept");
@@ -262,7 +262,8 @@ class EnrollmentRulesTest extends RulesTestBase {
 
 		openTerm("2025-2026", Term.FIRST);
 		NextTerm next = EnrollmentService.nextTerm(student.id());
-		assertEquals("3rd Year (Junior)", next.yearLevel());
+		assertEquals("2nd Year (Sophomore)", next.yearLevel());
+		assertNull(next.whyIrregular());
 	}
 
 	@Test
@@ -270,16 +271,17 @@ class EnrollmentRulesTest extends RulesTestBase {
 		Student student = enrolled(YEAR1);
 		payAll(student);
 		passAll(student);
-		int pe = EnrollmentService.courses(newest(student).id()).stream().filter(c -> c.course().code().equals("PE101")).findFirst().orElseThrow().id();
-		GradeService.save(Map.of(pe, "INC")); // so 1st year is not finished
 		openTerm("2025-2026", Term.FIRST);
 		assertEquals(YEAR1, EnrollmentService.nextTerm(student.id()).yearLevel());
 	}
 
 	@Test
 	void afterTheLastSemesterThereIsNothingLeftToEnrollIn() throws SQLException {
-		openTerm("2024-2025", Term.SECOND);
 		Student student = enrolled(YEAR4);
+		payAll(student);
+		passAll(student);
+		openTerm("2024-2025", Term.SECOND);
+		EnrollmentService.accept(EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 4104").id());
 		payAll(student);
 		passAll(student);
 		openTerm("2025-2026", Term.FIRST);
@@ -321,7 +323,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 	@Test
 	void clashingSchedulesGiveAWarning() throws SQLException {
 		enrolled(YEAR1);
-		Course a = course("BSIT101", Term.FIRST), b = course("BSIT102", Term.FIRST);
+		Course a = course("BSIT101", Term.FIRST), b = course("BSIT106", Term.FIRST);
 		assertEquals(List.of(), CourseService.warnings(a), "saving without changing the schedule is quiet");
 		Course moved = new Course(a.id(), a.program(), a.code(), a.name(), a.semester(), a.yearLevel(), b.instructor(), a.units(),
 				b.day(), b.time(), b.room(), a.fee(), a.slots(), true, 0);

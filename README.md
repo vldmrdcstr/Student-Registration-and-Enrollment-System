@@ -35,6 +35,8 @@ Choose **one** of these.
    1. `database/upgrade_1_original.sql`: from the original 2024 version. Used to be named `upgrade_original.sql`.
    2. `database/upgrade_2_semesters.sql`: lets students enroll every semester.
    3. `database/upgrade_3_grades.sql`: adds grades and prerequisites.
+   4. `database/upgrade_4_split_courses.sql`: gives each semester its own courses. The original list had every course in
+      both semesters. Skip it if you already changed the course list yourself.
 
 The upgrades keep your students, courses and payments. Old student passwords still work, and each one is
 replaced by a secure hash the first time that student signs in. After an upgrade, use only the newest version of
@@ -76,9 +78,10 @@ If Windows complains that a path is too long, move the project to a shorter fold
   the course is passed.
 - Prerequisites are set under **Courses > Prerequisites**. There are none at first. A prerequisite must be offered in
   an earlier semester of the program than the course that needs it.
-- Students who start in a higher year are not asked for courses from before they came.
+- Students who start in a higher year are not asked for courses from the years before.
 - A passed course is not given again. A failed or dropped one can be taken again.
-- Students who failed, dropped or skipped something, or miss a prerequisite, enroll as **Irregular**.
+- Most courses are offered in only one semester, so a failed one usually has to wait until the next school year.
+- Students who failed, dropped or have not taken something from earlier, or miss a prerequisite, enroll as **Irregular**.
   Once they have caught up, they can join a regular block again.
 - Students move up one year after a 2nd semester, or earlier if they passed everything in their year.
   4th year students can keep enrolling until they have passed everything.
@@ -110,8 +113,6 @@ The enrollment rule tests **delete all students**, so they are skipped unless th
 
 ## Known limits
 
-- `courses.sql` lists the same courses in both semesters of a year. A student who passes them all in one semester
-  therefore moves up right away. To avoid that, give each semester its own courses under **Courses**.
 - Changing a grade later does not undo an enrollment that was already approved.
 - Only the administrator can enter grades; there are no teacher accounts.
 - There is no waiting list, leave of absence or full withdrawal.

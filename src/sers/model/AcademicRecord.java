@@ -9,24 +9,22 @@ public final class AcademicRecord {
 
 	private final List<Course> program;
 	private final Map<String, EnrolledCourse> results = new HashMap<>();
-	private final Map<String, Integer> firstOffered = new HashMap<>();
+	private final Map<String, Course> firstOffered;
 	private final Map<String, List<String>> needs;
-	private final int entered;
+	private final int creditedBefore;
 
 	/**
 	 * @param program every course of the student's program
 	 * @param taken   the courses they took, oldest first
 	 * @param needs   the prerequisites of the program: course code to the codes it needs
-	 * @param entered the position of their first semester here. Courses that come before it count as credited,
+	 * @param entered the position of their first semester here. Courses from earlier years count as credited,
 	 *                because students can enter in a higher year.
 	 */
 	public AcademicRecord(List<Course> program, List<EnrolledCourse> taken, Map<String, List<String>> needs, int entered) {
 		this.program = program;
 		this.needs = needs;
-		this.entered = entered;
-		for (Course course : program) {
-			firstOffered.merge(course.code(), course.position(), Math::min);
-		}
+		this.creditedBefore = entered - entered % 2; // the start of that year
+		this.firstOffered = Course.firstOffered(program);
 		for (EnrolledCourse course : taken) { // a pass is kept forever; otherwise the last try counts
 			results.merge(course.course().code(), course, (old, newer) -> old.isPassed() ? old : newer);
 		}
@@ -35,7 +33,8 @@ public final class AcademicRecord {
 	public Standing standing(String code) {
 		EnrolledCourse result = results.get(code);
 		if (result == null) {
-			return firstOffered.getOrDefault(code, Integer.MAX_VALUE) < entered ? Standing.CREDITED : Standing.NOT_TAKEN;
+			Course course = firstOffered.get(code);
+			return course != null && course.position() < creditedBefore ? Standing.CREDITED : Standing.NOT_TAKEN;
 		}
 		if (result.isDropped()) {
 			return Standing.DROPPED;
@@ -70,9 +69,14 @@ public final class AcademicRecord {
 		return unfinished().stream().filter(code -> standing(code).mustRetake()).toList();
 	}
 
-	/** Offered courses from earlier in the program that the student skipped. */
+	/** Offered courses from earlier in the program that the student has not taken. */
 	public List<String> skippedBefore(int position) {
-		return unfinished().stream().filter(code -> standing(code) == Standing.NOT_TAKEN && firstOffered.get(code) < position).toList();
+		return unfinished().stream().filter(code -> standing(code) == Standing.NOT_TAKEN && firstOffered.get(code).position() < position).toList();
+	}
+
+	/** True if this course would bring the student further, and they can take it. */
+	public boolean canProgressWith(Course course) {
+		return !standing(course.code()).isDone() && problem(course) == null;
 	}
 
 	/** True if the student took courses of this year ("1st Year") here and has nothing left in it. */

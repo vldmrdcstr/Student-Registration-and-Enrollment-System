@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import sers.model.ClassList;
 import sers.model.ClassMember;
 import sers.model.Course;
-import sers.model.CourseChoice;
 import sers.model.EnrolledCourse;
 import sers.model.Enrollment;
 import sers.model.NextTerm;
@@ -29,6 +28,7 @@ class GradeRulesTest extends RulesTestBase {
 	@AfterEach
 	void undoRenames() throws SQLException {
 		sql("UPDATE courses SET coursecode = 'BSIT101' WHERE coursecode = 'NEW101'");
+		sql("DELETE FROM courses WHERE coursename = 'Second copy'");
 	}
 
 	private static List<EnrolledCourse> courses(Student student) throws SQLException {
@@ -126,6 +126,8 @@ class GradeRulesTest extends RulesTestBase {
 		assertTrue(before.contains("BSIT101") && !before.contains("BSIT109") && !before.contains("BSIT112"), before.toString());
 		refused("earlier semester", () -> PrerequisiteService.save(year1, List.of("BSIT108")));
 		assertEquals(Map.of(), PrerequisiteService.all());
+		assertEquals(List.of("BSIT101", "BSIT106", "BSIT107", "PE101"),
+				PrerequisiteService.candidates(course("BSIT102", Term.SECOND)).stream().map(Course::code).toList());
 		PrerequisiteService.save(year2, List.of("BSIT101", "BSIT102"));
 		assertEquals(List.of("BSIT101", "BSIT102"), PrerequisiteService.all().get(IT).get("BSIT108"));
 	}
@@ -133,7 +135,10 @@ class GradeRulesTest extends RulesTestBase {
 	@Test
 	void prerequisitesFollowARenamedCourse() throws SQLException {
 		PrerequisiteService.save(course("BSIT108", Term.FIRST), List.of("BSIT101"));
-		rename(course("BSIT101", Term.FIRST));
+		Course c = course("BSIT101", Term.FIRST);
+		CourseService.save(new Course(0, c.program(), c.code(), "Second copy", Term.SECOND, c.yearLevel(), c.instructor(), c.units(),
+				c.day(), c.time(), c.room(), c.fee(), c.slots(), true, 0));
+		rename(c);
 		assertEquals(List.of("BSIT101"), PrerequisiteService.all().get(IT).get("BSIT108"), "the 2nd semester still offers the old code");
 		rename(course("BSIT101", Term.SECOND));
 		assertEquals(List.of("NEW101"), PrerequisiteService.all().get(IT).get("BSIT108"));
@@ -160,7 +165,42 @@ class GradeRulesTest extends RulesTestBase {
 		refused("needs BSIT101 (not taken yet)", () -> EnrollmentService.addCourse(enrollment.id(), course("BSIT108", Term.FIRST).id()));
 	}
 
+	@Test
+	void freshmenWhoStartInTheSecondSemesterCatchUpLater() throws SQLException {
+		openTerm("2024-2025", Term.SECOND);
+		Student student = enrolled(YEAR1);
+		assertEquals(List.of("BSIT102", "BSIT103", "BSIT104", "BSIT105"), codes(student));
+		payAll(student);
+		gradeAll(student, "1.00");
+		openTerm("2025-2026", Term.FIRST);
+		NextTerm next = EnrollmentService.nextTerm(student.id());
+		assertEquals("2nd Year (Sophomore)", next.yearLevel());
+		assertTrue(next.whyIrregular().contains("BSIT101 (not taken yet)"), next.whyIrregular());
+
+		openTerm("2024-2025", Term.SECOND);
+		Student rejected = regular();
+		EnrollmentService.reject(newest(rejected).id(), "");
+		PrerequisiteService.save(course("BSIT102", Term.SECOND), List.of("BSIT101"));
+		refused("BSIT102 yet: needs BSIT101 (not taken yet). Please choose Irregular", this::regular);
+		assertEquals(Enrollment.IRREGULAR, EnrollmentService.nextTerm(rejected.id()).type());
+		irregularReadyForCourses();
+	}
+
 	// ---- The next semester ----
+
+	/** Enrolls as Irregular in the open semester, takes these courses, pays and gets this grade in all of them. */
+	private static void study(Student student, String grade, String... codes) throws SQLException {
+		if (!newest(student).status().equals(Enrollment.COURSE_PENDING)) {
+			EnrollmentService.accept(EnrollmentService.enrollAgain(student.id(), "Irregular", null).id());
+		}
+		Enrollment enrollment = newest(student);
+		for (String code : codes) {
+			EnrollmentService.addCourse(enrollment.id(), course(code, enrollment.term().semester()).id());
+		}
+		EnrollmentService.finishCourses(enrollment.id());
+		payAll(student);
+		gradeAll(student, grade);
+	}
 
 	@Test
 	void theNextSemesterWaitsForTheGrades() throws SQLException {
@@ -173,93 +213,120 @@ class GradeRulesTest extends RulesTestBase {
 	}
 
 	@Test
-	void whoeverPassedEverythingInAYearMovesUp() throws SQLException {
-		Student student = finishedFirstSemester("1.00"); // both semesters list the same courses, so nothing is left
+	void eachSemesterHasItsOwnCourses() throws SQLException {
+		Student student = finishedFirstSemester("1.00");
+		List<String> first = codes(student);
 		NextTerm next = EnrollmentService.nextTerm(student.id());
-		assertEquals("2nd Year (Sophomore)", next.yearLevel());
+		assertEquals(YEAR1, next.yearLevel());
 		assertNull(next.whyIrregular());
-		EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 2104");
-		assertTrue(courses(student).stream().allMatch(c -> c.course().yearLevel().equals("2nd Year")));
+		EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104");
+		assertEquals(4, codes(student).size());
+		assertTrue(codes(student).stream().noneMatch(first::contains));
 	}
 
 	@Test
-	void aFailedCourseMakesTheStudentIrregularAndCanBeRetaken() throws SQLException {
-		PrerequisiteService.save(course("BSIT108", Term.FIRST), List.of("BSIT101"));
+	void whoeverTookAWholeYearAtOnceMovesUp() throws SQLException {
+		Student student = enrolled(YEAR1); // as in the old course list, where both semesters had every course
+		sql("INSERT INTO applicant_courses (enrollmentid, courseid, fee) SELECT " + newest(student).id() + ", courseid, fees FROM courses "
+				+ "WHERE program = '" + IT + "' AND yearlvl = '1st Year' AND semester = '2nd Semester'");
+		payAll(student);
+		gradeAll(student, "2.00");
+		openTerm("2024-2025", Term.SECOND);
+		NextTerm next = EnrollmentService.nextTerm(student.id());
+		assertEquals("2nd Year (Sophomore)", next.yearLevel());
+		assertTrue(next.whyIrregular().contains("BSIT108 (not taken yet)"), "the 1st semester of 2nd year is still open");
+
+		openTerm("2025-2026", Term.FIRST); // but after a semester off, they join a regular block
+		next = EnrollmentService.nextTerm(student.id());
+		assertEquals("2nd Year (Sophomore)", next.yearLevel());
+		assertNull(next.whyIrregular());
+	}
+
+	@Test
+	void aFailedCourseMakesTheStudentIrregular() throws SQLException {
+		PrerequisiteService.save(course("BSIT102", Term.SECOND), List.of("BSIT101"));
 		Student student = finishedFirstSemester("5.00");
 		NextTerm next = EnrollmentService.nextTerm(student.id());
 		assertEquals(YEAR1, next.yearLevel());
 		assertEquals(Enrollment.IRREGULAR, next.type());
 		assertTrue(next.whyIrregular().contains("BSIT101 (failed)"), next.whyIrregular());
 		refused("BSIT101 (failed)", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
-
-		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Irregular", null);
-		EnrollmentService.accept(second.id());
-		assertNull(problem(second, "BSIT101"));
-		assertEquals("already passed (2.00)", problem(second, "BSIT102"));
-		assertEquals("needs BSIT101 (failed)", problem(second, "BSIT108"));
-		EnrollmentService.addCourse(second.id(), course("BSIT101", Term.SECOND).id());
-		EnrollmentService.finishCourses(second.id());
-		payAll(student);
-		gradeAll(student, "2.50");
+		refused("needs BSIT101 (failed)", () -> study(student, "2.50", "BSIT102"));
+		study(student, "2.50", "BSIT103", "BSIT104", "BSIT105");
 
 		openTerm("2025-2026", Term.FIRST);
 		next = EnrollmentService.nextTerm(student.id());
 		assertEquals("2nd Year (Sophomore)", next.yearLevel());
-		assertNull(next.whyIrregular(), "caught up, so a regular block is possible again");
-		assertEquals(2, GradeService.history(student.id()).size());
+		assertTrue(next.whyIrregular().contains("BSIT101 (failed), BSIT102 (not taken yet)"), next.whyIrregular());
+		study(student, "2.50", "BSIT101", "BSIT111");
+		assertEquals("already passed (2.00)", problem(newest(student), "BSIT106"));
+		assertEquals(3, GradeService.history(student.id()).size());
+	}
+
+	@Test
+	void whoeverCaughtUpCanBeRegularAgain() throws SQLException {
+		Student student = finishedFirstSemester("2.00");
+		grade(student, "PE101", "5.00");
+		study(student, "2.50", "BSIT102", "BSIT103", "BSIT104", "BSIT105");
+		openTerm("2025-2026", Term.FIRST);
+		assertTrue(EnrollmentService.nextTerm(student.id()).whyIrregular().contains("pass PE101 (failed)."));
+		study(student, "2.50", "PE101", "BSIT108", "BSIT111");
+		openTerm("2025-2026", Term.SECOND);
+		NextTerm next = EnrollmentService.nextTerm(student.id());
+		assertEquals("2nd Year (Sophomore)", next.yearLevel());
+		assertNull(next.whyIrregular());
 	}
 
 	@Test
 	void anIncompleteCourseOnlyBlocksWhatNeedsIt() throws SQLException {
 		Student student = finishedFirstSemester("INC");
-		String why = EnrollmentService.nextTerm(student.id()).whyIrregular();
-		assertTrue(why.contains("already took every course"), why);
-		payAndMoveOn(student);
 		assertNull(EnrollmentService.nextTerm(student.id()).whyIrregular());
-		PrerequisiteService.save(course("BSIT108", Term.FIRST), List.of("BSIT101"));
-		why = EnrollmentService.nextTerm(student.id()).whyIrregular();
-		assertTrue(why.contains("BSIT108") && why.contains("BSIT101 (INC)"), why);
-	}
-
-	/** Lets a student sit through the 2nd semester with one 2nd year course, so they move up. */
-	private static void payAndMoveOn(Student student) throws SQLException {
-		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Irregular", null);
-		EnrollmentService.accept(second.id());
-		for (CourseChoice choice : EnrollmentService.choices(second)) {
-			if (choice.course().code().equals("ETHICS101")) {
-				EnrollmentService.addCourse(second.id(), choice.course().id());
-			}
-		}
-		EnrollmentService.finishCourses(second.id());
-		payAll(student);
-		gradeAll(student, "1.75");
-		openTerm("2025-2026", Term.FIRST);
+		PrerequisiteService.save(course("BSIT102", Term.SECOND), List.of("BSIT101"));
+		String why = EnrollmentService.nextTerm(student.id()).whyIrregular();
+		assertTrue(why.contains("BSIT102") && why.contains("BSIT101 (INC)"), why);
 	}
 
 	@Test
 	void aGradeChangedAfterApplyingIsNoticedOnApproval() throws SQLException {
-		PrerequisiteService.save(course("BSIT108", Term.FIRST), List.of("BSIT101"));
+		PrerequisiteService.save(course("BSIT102", Term.SECOND), List.of("BSIT101"));
 		Student student = finishedFirstSemester("3.00");
 		EnrolledCourse taken = courses(student).stream().filter(c -> c.course().code().equals("BSIT101")).findFirst().orElseThrow();
-		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 2104");
+		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104");
 		GradeService.save(Map.of(taken.id(), "5.00"));
-		refused("BSIT108 now: needs BSIT101 (failed)", () -> EnrollmentService.accept(second.id()));
+		refused("BSIT102 now: needs BSIT101 (failed)", () -> EnrollmentService.accept(second.id()));
 	}
 
 	@Test
-	void seniorsStayUntilEverythingIsPassed() throws SQLException {
-		openTerm("2024-2025", Term.SECOND);
+	void nobodyEnrollsInASemesterWithNothingToTake() throws SQLException {
 		Student student = enrolled(YEAR4);
 		payAll(student);
 		gradeAll(student, "1.50");
 		grade(student, "BSIT116", "5.00");
+		openTerm("2024-2025", Term.SECOND);
+		study(student, "1.50", "BSIT117", "BSIT119");
+		openTerm("2025-2026", Term.SECOND);
+		refused("You still need BSIT116 (failed)", () -> EnrollmentService.nextTerm(student.id()));
 		openTerm("2025-2026", Term.FIRST);
+		assertEquals(YEAR4, EnrollmentService.nextTerm(student.id()).yearLevel());
+	}
+
+	@Test
+	void seniorsStayUntilEverythingIsPassed() throws SQLException {
+		Student student = enrolled(YEAR4);
+		payAll(student);
+		gradeAll(student, "1.50");
+		openTerm("2024-2025", Term.SECOND);
+		EnrollmentService.accept(EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 4104").id());
+		payAll(student);
+		gradeAll(student, "1.50");
+		grade(student, "BSIT117", "5.00");
+		openTerm("2025-2026", Term.SECOND);
 		NextTerm next = EnrollmentService.nextTerm(student.id());
 		assertEquals(YEAR4, next.yearLevel());
 		assertEquals(Enrollment.IRREGULAR, next.type());
-		grade(student, "BSIT116", "INC");
-		refused("still have to complete BSIT116 (INC)", () -> EnrollmentService.nextTerm(student.id()));
-		grade(student, "BSIT116", "3.00");
+		grade(student, "BSIT117", "INC");
+		refused("still have to complete BSIT117 (INC)", () -> EnrollmentService.nextTerm(student.id()));
+		grade(student, "BSIT117", "3.00");
 		refused("finished all your courses", () -> EnrollmentService.nextTerm(student.id()));
 	}
 }
