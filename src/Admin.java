@@ -628,7 +628,7 @@ public class Admin extends JFrame {
 	 * Create the frame.
 	 */
 	public Admin() {
-		setIconImage(Toolkit.getDefaultToolkit().getImage("C:\\Projects\\SCHOOL\\CS 211 & CS 121\\CS 211\\Images\\FrancesLogo.png"));
+		setIconImage(Toolkit.getDefaultToolkit().getImage(Admin.class.getResource("/images/logo.png")));
 		setTitle("Frances University (Admin Dashboard)");
 		setResizable(false);
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -694,7 +694,7 @@ public class Admin extends JFrame {
 		panel.add(panel_1);
 		
 		JLabel lblNewLabel_3 = new JLabel("");
-		lblNewLabel_3.setIcon(new ImageIcon("C:\\Projects\\SCHOOL\\CS 211 & CS 121\\CS 211\\Images\\FrancesLogoIcon.png"));
+		lblNewLabel_3.setIcon(new ImageIcon(Admin.class.getResource("/images/logo-small.png")));
 		lblNewLabel_3.setBounds(14, 6, 55, 55);
 		panel.add(lblNewLabel_3);
 		
@@ -3034,7 +3034,7 @@ public class Admin extends JFrame {
 		panel_9_1.add(lblNoOfCoursesValue);
 		
 		JLabel lblNewLabel_2 = new JLabel("");
-		lblNewLabel_2.setIcon(new ImageIcon("C:\\Projects\\SCHOOL\\CS 211 & CS 121\\CS 211\\Images\\university-6699377_1280.jpg"));
+		lblNewLabel_2.setIcon(new ImageIcon(Admin.class.getResource("/images/campus-bg.jpg")));
 		lblNewLabel_2.setBounds(0, 70, 160, 671);
 		contentPane.add(lblNewLabel_2);
 		loadES();

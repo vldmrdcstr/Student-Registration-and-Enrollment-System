@@ -1852,7 +1852,7 @@ public class StudentRegistration extends JFrame {
 		panel.add(lblGColleges);
 		
 		JLabel lblNewLabel_3_2 = new JLabel("");
-		lblNewLabel_3_2.setIcon(new ImageIcon("C:\\Projects\\SCHOOL\\CS 211 & CS 121\\CS 211\\Images\\FrancesLogoIcon.png"));
+		lblNewLabel_3_2.setIcon(new ImageIcon(StudentRegistration.class.getResource("/images/logo-small.png")));
 		lblNewLabel_3_2.setBounds(14, 6, 55, 55);
 		panel.add(lblNewLabel_3_2);
 		

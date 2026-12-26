@@ -154,7 +154,7 @@ public class LoginPage {
 	 */
 	private void initialize() {
 		frameLogin = new JFrame();
-		frameLogin.setIconImage(Toolkit.getDefaultToolkit().getImage("C:\\Projects\\SCHOOL\\CS 211 & CS 121\\CS 211\\Images\\FrancesLogo.png"));
+		frameLogin.setIconImage(Toolkit.getDefaultToolkit().getImage(LoginPage.class.getResource("/images/logo.png")));
 		frameLogin.setResizable(false);
 		frameLogin.setFont(new Font("Book Antiqua", Font.BOLD, 14));
 		frameLogin.setTitle("Frances University (Login Page)");
@@ -579,7 +579,7 @@ public class LoginPage {
 		panel_4_1.add(btnConfirmCode);
 		
 		JLabel lblNewLabel_5 = new JLabel("");
-		lblNewLabel_5.setIcon(new ImageIcon("C:\\Projects\\SCHOOL\\CS 211 & CS 121\\CS 211\\Images\\LoginBG.jpg"));
+		lblNewLabel_5.setIcon(new ImageIcon(LoginPage.class.getResource("/images/login-bg.jpg")));
 		lblNewLabel_5.setBounds(0, 70, 1184, 671);
 		frameLogin.getContentPane().add(lblNewLabel_5);
 		
@@ -633,7 +633,7 @@ public class LoginPage {
 		panel.add(panel_1);
 		
 		JLabel lblNewLabel_3 = new JLabel("");
-		lblNewLabel_3.setIcon(new ImageIcon("C:\\Projects\\SCHOOL\\CS 211 & CS 121\\CS 211\\Images\\FrancesLogoIcon.png"));
+		lblNewLabel_3.setIcon(new ImageIcon(LoginPage.class.getResource("/images/logo-small.png")));
 		lblNewLabel_3.setBounds(14, 6, 55, 55);
 		panel.add(lblNewLabel_3);
 		
