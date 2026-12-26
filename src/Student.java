@@ -1,4 +1,5 @@
 import java.awt.EventQueue;
+import java.util.List;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -25,39 +26,17 @@ import java.awt.print.PageFormat;
 import java.awt.print.Printable;
 import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.Date;
-import java.util.Properties;
 import java.awt.Toolkit;
 import javax.swing.JLayeredPane;
 import java.awt.CardLayout;
 import javax.swing.JSeparator;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
-import javax.swing.RowFilter;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableColumn;
-import javax.swing.table.TableColumnModel;
-import javax.swing.table.TableRowSorter;
 
-import jakarta.mail.Authenticator;
-import jakarta.mail.Message;
-import jakarta.mail.MessagingException;
-import jakarta.mail.PasswordAuthentication;
-import jakarta.mail.Session;
-import jakarta.mail.Transport;
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeMessage;
 
 import javax.swing.border.EtchedBorder;
 import javax.swing.event.DocumentEvent;
@@ -119,66 +98,14 @@ public class Student extends JFrame {
 	}
 
 	
-	Connection con;
-	PreparedStatement pst;
-	ResultSet rs;
+	private final String studentID, regStatus;
+	private String fullname;
+	private RoundedButton btnProceed;
 	private JTextField tfCreditAmount;
 	private JPasswordField passwordField;
 	private JTable tableSched;
 	private JTable table_1;
 	
-	
-	public void connectDB() { 
-		try {
-
-			Class.forName("org.postgresql.Driver");
-			con = DriverManager.getConnection("jdbc:postgresql://localhost:5432/FinalProjectOOP","postgres", "REMOVED-FROM-HISTORY");
-			
-		} catch (SQLException sqle) {
-	
-		} catch (ClassNotFoundException cnfe) {
-			
-		}
-	}
-	
-	public void sendEmail(String subject, String body) {
-		
-		String host = "smtp.gmail.com";
-        final String username = "school@example.com";
-        final String password = "REMOVED-FROM-HISTORY"; 
-        
-        String recipient = "me@example.com";
-
-
-        // Set up properties for SMTP
-        Properties props = new Properties();
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.host", host);
-        props.put("mail.smtp.port", "587");
-
-        // Create the session
-        try {
-            Session session = Session.getInstance(props, new Authenticator() {
-                @Override
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(username, password);
-                }
-            });
-
-            // Create the message
-            Message message = new MimeMessage(session);
-            message.setFrom(new InternetAddress(username));
-            message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient));
-            message.setSubject(subject);
-            message.setText(body);
-
-            // Send the message
-            Transport.send(message);
-        } catch (MessagingException e) {
-            e.printStackTrace();
-        }
-    }
 	
 	public void switchPanel(JPanel panel) {
 		layeredPane.removeAll();
@@ -194,63 +121,15 @@ public class Student extends JFrame {
 		layeredPane_1.revalidate();
 	}
 	
-	public void adjustColumnWidths(JTable table) {
-	    TableColumnModel columnModel = table.getColumnModel();
-	    
-	    for (int column = 0; column < table.getColumnCount(); column++) {
-	        int maxWidth = 0;
-	        
-	        for (int row = 0; row < table.getRowCount(); row++) {
-	            Object value = table.getValueAt(row, column);
-	            int width = value != null ? value.toString().length() : 0;
-	            maxWidth = Math.max(maxWidth, width);
-	        }
-	        
-	        TableColumn tableColumn = columnModel.getColumn(column);
-	        tableColumn.setPreferredWidth(maxWidth * 5);
-	    }
+	private void say(String message) {
+		JOptionPane.showMessageDialog(this, message);
 	}
-	
+
 	private void calculateAge() {
-	    String dateString = textField_4.getText();
-	    SimpleDateFormat sdf = new SimpleDateFormat("MM/dd/yyyy");
-	    sdf.setLenient(false); 
-
-	    try {
-	        Date birthDate = sdf.parse(dateString);
-	        
-	        if (birthDate.after(new Date())) {
-	            textField_5.setText(""); 
-	            JOptionPane.showMessageDialog(this, "Please enter a valid date.");
-	            return;
-	        }
-	        if (dateString.length() != 10) {
-	        	return;
-	        } else {
-	        	int age = calculateAgeFromDate(birthDate);
-	        	textField_5.setText(String.valueOf(age));
-	        }
-	    } catch (ParseException e) {
-	    	textField_5.setText(""); 
-	    }
+		int age = Checks.age(textField_4.getText());
+		textField_5.setText(age < 0 ? "" : String.valueOf(age));
 	}
-    
-    private int calculateAgeFromDate(Date birthDate) {
-        Calendar birthCalendar = Calendar.getInstance();
-        birthCalendar.setTime(birthDate);
-        
-        Calendar today = Calendar.getInstance();
-        int age = today.get(Calendar.YEAR) - birthCalendar.get(Calendar.YEAR);
 
-        if (today.get(Calendar.MONTH) < birthCalendar.get(Calendar.MONTH) ||
-            (today.get(Calendar.MONTH) == birthCalendar.get(Calendar.MONTH) && 
-             today.get(Calendar.DAY_OF_MONTH) < birthCalendar.get(Calendar.DAY_OF_MONTH))) {
-            age--;
-        }
-
-        return age;
-    }
-	
 	public static void printComponent(JComponent component) {
         PrinterJob printerJob = PrinterJob.getPrinterJob();
         printerJob.setJobName("Print Panel");
@@ -285,246 +164,202 @@ public class Student extends JFrame {
         }
     }
 	
-	public void loadSched(String studentID) {
-		
-		DefaultTableModel dtm = (DefaultTableModel)tableSched.getModel(); 
-		try {
-			connectDB();
-			String loadStudentFees = "SELECT c.courseCode, c.courseName, c.instructor, c.dow, c.time, c.room "
-								   + "FROM Applicants AS a "
-								   + "JOIN Applicant_Courses AS ac ON a.applicantID = ac.applicantID "
-								   + "JOIN Courses AS c ON ac.courseID = c.courseID  "
-								   + "WHERE studID = '"+studentID+"'";
-			
-			Statement st = con.createStatement();
-			rs = st.executeQuery(loadStudentFees);
-		
-			ResultSetMetaData rsmd = rs.getMetaData();
-			int j = rsmd.getColumnCount();
-			
-			dtm.setRowCount(0);
-			
-			while (rs.next()) {
-				Object[] row = new Object[6];
-				for(int i = 1; i<=j; i++) {
-					row[0] = rs.getString("courseCode");
-					row[1] = rs.getString("courseName");
-					row[2] = rs.getString("instructor");
-					row[3] = rs.getString("dow");
-					row[4] = rs.getString("time");
-					row[5] = rs.getString("room");
-					
-				} 
-				dtm.addRow(row);
-				tableSched.setRowHeight(43);
-				adjustColumnWidths(tableSched);
+	private static final String MY_COURSES = "FROM Courses AS c "
+			+ "JOIN Applicant_Courses AS ac ON c.courseID = ac.courseID "
+			+ "JOIN Applicants AS a ON ac.applicantID = a.applicantID WHERE a.studID = ? ";
 
-			}
-			
-		} catch (SQLException e) {
-			e.printStackTrace();
+	public void loadSched() {
+		load(tableSched, "SELECT c.courseCode, c.courseName, c.instructor, c.dow, c.time, c.room " + MY_COURSES
+				+ "AND ac.courseStatus <> 'Dropped' ORDER BY c.courseID",
+				"courseCode", "courseName", "instructor", "dow", "time", "room");
+	}
+
+	public void loadEC() {
+		load(tableEC, "SELECT ac.applicant_courseID, a.applicantID, c.courseID, c.courseCode, c.courseName, c.yearlvl, c.semester, "
+				+ "c.instructor, c.units, CONCAT(c.dow, ' - (', c.time, ' ', c.room, ')') AS schedule, ac.courseStatus, c.program "
+				+ MY_COURSES + "ORDER BY c.courseID",
+				"applicant_courseID", "applicantID", "courseID", "courseCode", "courseName", "yearlvl", "semester",
+				"instructor", "units", "schedule", "courseStatus", "program");
+		Tables.hide(tableEC, 0, 1, 2, 11);
+	}
+
+	/** Fills the assessment of fees and the certificate of registration, which list the same courses. */
+	public void loadStudentFees() {
+		for (JTable table : List.of(tableStudentFees, table_1)) {
+			load(table, "SELECT c.courseCode, c.courseName, c.yearlvl, c.units, c.fees " + MY_COURSES
+					+ "AND ac.courseStatus <> 'Dropped' ORDER BY c.courseID",
+					"courseCode", "courseName", "yearlvl", "units", "fees");
 		}
 	}
-	
-	public void loadEC(String studentID) {
-		
-		DefaultTableModel dtm = (DefaultTableModel)tableEC.getModel(); 
-		try {
-			
-			connectDB();
-			String loadEC = "SELECT ac.applicant_courseID, a.applicantID, c.courseID, c.courseCode, c.courseName, c.yearlvl, c.semester, c.instructor, c.units, CONCAT(dow, ' - (', time, ' ', room, ')') AS schedule, ac.courseStatus, c.program "
-						  + "FROM Courses AS c "
-						  + "JOIN Applicant_Courses AS ac ON c.courseID = ac.courseID "
-						  + "JOIN Applicants AS a ON ac.applicantID = a.applicantID "
-						  + "WHERE a.studID = '"+studentID+"';";
-			
-			Statement st = con.createStatement();
-			rs = st.executeQuery(loadEC);
-		
-			ResultSetMetaData rsmd = rs.getMetaData();
-			int j = rsmd.getColumnCount();
-			
-			dtm.setRowCount(0);
-			
-			while (rs.next()) {
-				Object[] row = new Object[12];
-				for(int i = 1; i<=j; i++) {
-					row[0] = rs.getString("applicant_courseID");
-					row[1] = rs.getString("applicantID");
-					row[2] = rs.getString("courseID");
-					row[3] = rs.getString("courseCode");
-					row[4] = rs.getString("courseName");
-					row[5] = rs.getString("yearlvl");
-					row[6] = rs.getString("semester");
-					row[7] = rs.getString("instructor");
-					row[8] = rs.getString("units");
-					row[9] = rs.getString("schedule");
-					row[10] = rs.getString("courseStatus");
-					row[11] = rs.getString("program");
 
-				} 
-				dtm.addRow(row);
-				tableEC.setRowHeight(43);
-				adjustColumnWidths(tableEC);
-				tableEC.getColumnModel().getColumn(0).setMinWidth(0);
-				tableEC.getColumnModel().getColumn(0).setMaxWidth(0);
-				tableEC.getColumnModel().getColumn(0).setWidth(0);
-				
-				tableEC.getColumnModel().getColumn(1).setMinWidth(0);
-				tableEC.getColumnModel().getColumn(1).setMaxWidth(0);
-				tableEC.getColumnModel().getColumn(1).setWidth(0);
-				
-				tableEC.getColumnModel().getColumn(2).setMinWidth(0);
-				tableEC.getColumnModel().getColumn(2).setMaxWidth(0);
-				tableEC.getColumnModel().getColumn(2).setWidth(0);
-				
-				tableEC.getColumnModel().getColumn(11).setMinWidth(0);
-				tableEC.getColumnModel().getColumn(11).setMaxWidth(0);
-				tableEC.getColumnModel().getColumn(11).setWidth(0);
-			}
-			
+	private void load(JTable table, String sql, String... columns) {
+		try {
+			Tables.fill(table, sql, List.of(studentID), columns);
 		} catch (SQLException e) {
-			e.printStackTrace();
+			Database.showError(this, e);
 		}
 	}
-	
-	private void filterEC() {
-	    String sea = textField.getText().trim();
 
-	    DefaultTableModel model = (DefaultTableModel) tableEC.getModel();
-	    TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
-	    tableEC.setRowSorter(sorter);
-
-	    if (sea.length() > 0) {
-	        sorter.setRowFilter(RowFilter.regexFilter("(?i)^" + sea)); 
-	    } else {
-	        sorter.setRowFilter(null);
-	    }
-	}
-	
-	public void loadStudentFees(String studentID) {
-		
-		DefaultTableModel dtm = (DefaultTableModel)tableStudentFees.getModel(); 
+	/** Refreshes the amount still owed everywhere it is shown. */
+	public void loadInitial_TotalPayment() {
 		try {
-			
-			connectDB();
-			String loadStudentFees = "SELECT c.courseCode, c.courseName, c.yearlvl, c.units, c.fees "
-								   + "FROM Courses AS c "
-								   + "JOIN Applicant_Courses AS ac ON c.courseID = ac.courseID "
-								   + "JOIN Applicants AS a ON ac.applicantID = a.applicantID "
-								   + "WHERE a.studID = '"+studentID+"';";
-			
-			Statement st = con.createStatement();
-			rs = st.executeQuery(loadStudentFees);
-		
-			ResultSetMetaData rsmd = rs.getMetaData();
-			int j = rsmd.getColumnCount();
-			
+			Fees.Balance balance = Fees.balance(studentID);
+			totalFeesValue = balance.due();
+			DefaultTableModel dtm = (DefaultTableModel) table_2.getModel();
 			dtm.setRowCount(0);
-			
-			while (rs.next()) {
-				Object[] row = new Object[5];
-				for(int i = 1; i<=j; i++) {
-					row[0] = rs.getString("courseCode");
-					row[1] = rs.getString("courseName");
-					row[2] = rs.getString("yearlvl");
-					row[3] = rs.getString("units");
-					row[4] = rs.getString("fees");
-					
-				} 
-				dtm.addRow(row);
-				tableStudentFees.setRowHeight(43);
-				adjustColumnWidths(tableStudentFees);
-
-			}
-			
+			dtm.addRow(new Object[] { balance.initialPayment(), Fees.MISCELLANEOUS, totalFeesValue });
+			table_2.setRowHeight(43);
 		} catch (SQLException e) {
-			e.printStackTrace();
+			Database.showError(this, e);
+			btnProceed.setEnabled(false);
+			return;
+		}
+		lblAmountCreditDebit.setText(String.valueOf(Math.max(0, totalFeesValue)));
+		lblAmountEwallet.setText(String.valueOf(Math.max(0, totalFeesValue)));
+
+		boolean rejected = "Rejected".equals(regStatus);
+		btnProceed.setEnabled(totalFeesValue > 0 && !rejected);
+		if (rejected) {
+			lblPaymentStatus.setText("PAYMENT STATUS: NOT NEEDED");
+		} else if (totalFeesValue > 0) {
+			lblPaymentStatus.setText("PAYMENT STATUS: PENDING");
+		} else if (totalFeesValue == 0) {
+			lblPaymentStatus.setText("PAYMENT STATUS: COMPLETED!");
+		} else {
+			lblPaymentStatus.setText("PAYMENT STATUS: OVERPAID BY " + -totalFeesValue);
 		}
 	}
-	
-public void loadStudentCOR(String studentID) {
-		
-		DefaultTableModel dtm = (DefaultTableModel)table_1.getModel(); 
+
+	private void openProfileForm() {
 		try {
-			
-			connectDB();
-			String loadStudentFees = "SELECT c.courseCode, c.courseName, c.yearlvl, c.units, c.fees "
-								   + "FROM Courses AS c "
-								   + "JOIN Applicant_Courses AS ac ON c.courseID = ac.courseID "
-								   + "JOIN Applicants AS a ON ac.applicantID = a.applicantID "
-								   + "WHERE a.studID = '"+studentID+"';";
-			
-			Statement st = con.createStatement();
-			rs = st.executeQuery(loadStudentFees);
-		
-			ResultSetMetaData rsmd = rs.getMetaData();
-			int j = rsmd.getColumnCount();
-			
-			dtm.setRowCount(0);
-			
-			while (rs.next()) {
-				Object[] row = new Object[5];
-				for(int i = 1; i<=j; i++) {
-					row[0] = rs.getString("courseCode");
-					row[1] = rs.getString("courseName");
-					row[2] = rs.getString("yearlvl");
-					row[3] = rs.getString("units");
-					row[4] = rs.getString("fees");
-					
-				} 
-				dtm.addRow(row);
-			}
-			
+			Database.query("SELECT fname, mname, lname, dob, email, phone FROM Applicants WHERE studID = ?", rs -> {
+				if (rs.next()) {
+					textField_1.setText(rs.getString("fname"));
+					textField_2.setText(rs.getString("mname"));
+					textField_3.setText(rs.getString("lname"));
+					textField_4.setText(rs.getString("dob"));
+					textField_6.setText(rs.getString("email"));
+					textField_7.setText(rs.getString("phone"));
+				}
+				return null;
+			}, studentID);
+			switchPanel(panel_4_3);
 		} catch (SQLException e) {
-			e.printStackTrace();
+			Database.showError(this, e);
 		}
 	}
-	
-	public void loadInitial_TotalPayment(String studentID) {
-		
-		DefaultTableModel dtm = (DefaultTableModel)table_2.getModel(); 
+
+	private void saveProfile() {
+		String fname = textField_1.getText().trim();
+		String mname = textField_2.getText().trim();
+		String lname = textField_3.getText().trim();
+		String dob = textField_4.getText().trim();
+		String email = textField_6.getText().trim();
+		String phone = textField_7.getText().trim();
+
+		if (Checks.anyBlank(fname, lname, dob, email, phone)) {
+			say("Please fill in every field. Only the middle name may be empty.");
+			return;
+		}
+		if (Checks.age(dob) < 0) {
+			say("Date of Birth must be a real date in MM/dd/yyyy format.");
+			return;
+		}
+		if (!Checks.isEmail(email)) {
+			say("Invalid email address");
+			return;
+		}
 		try {
-			
-			connectDB();
-			String loadInTotal = "SELECT a.inpayment, (SUM(c.fees) + 2000 - a.inpayment - a.finalpayment) AS totalFees "
-							   + "FROM Applicants AS a "
-							   + "JOIN Applicant_Courses AS ac ON a.applicantID = ac.applicantID "
-							   + "JOIN Courses AS c ON ac.courseID = c.courseID "
-							   + "WHERE studID = '"+studentID+"' "
-							   + "GROUP BY a.inpayment, a.finalpayment;";
-			
-			Statement st = con.createStatement();
-			rs = st.executeQuery(loadInTotal);
-		
-			ResultSetMetaData rsmd = rs.getMetaData();
-			int j = rsmd.getColumnCount();
-			
-			dtm.setRowCount(0);
-			
-			while (rs.next()) {
-				Object[] row = new Object[3];
-				for(int i = 1; i<=j; i++) {
-					row[0] = rs.getString("inpayment");
-					row[1] = 2000;
-					row[2] = rs.getString("totalFees");
-					
-					totalFeesValue = Integer.parseInt(rs.getString("totalFees"));
-					
-				} 
-				dtm.addRow(row);
-				table_2.setRowHeight(43);
-			}
-			
+			Database.update("UPDATE Applicants SET fname = ?, mname = ?, lname = ?, dob = ?, age = ?, email = ?, phone = ? WHERE studID = ?",
+					fname, mname, lname, dob, String.valueOf(Checks.age(dob)), email, phone, studentID);
+			fullname = Names.lastFirst(lname, fname, mname);
+			lblFullName.setText(fullname.toUpperCase());
+			lblNameCOR_1.setText(fullname.toUpperCase());
+			say("Information UPDATED successfully.");
+			switchPanel(panel_4);
 		} catch (SQLException e) {
-			e.printStackTrace();
+			Database.showError(this, e);
 		}
 	}
-	
+
+	private void openDropForm() {
+		if (!Tables.hasSelection(tableEC)) {
+			say("Please select a course first.");
+		} else if (!Tables.selected(tableEC, 10).equals("Active")) {
+			say("Please select an Active course only.");
+		} else {
+			applicantCourseID = Tables.selected(tableEC, 0);
+			lblDropProgram.setText(Tables.selected(tableEC, 11));
+			lblDropSemester.setText(Tables.selected(tableEC, 6));
+			lblDropCode.setText(Tables.selected(tableEC, 3));
+			lblDropName.setText(Tables.selected(tableEC, 4));
+			lblDropInstructor.setText(Tables.selected(tableEC, 7));
+			lblDropUnits.setText(Tables.selected(tableEC, 8));
+			taReason.setText("");
+			switchPanel(panel_4_1_1);
+		}
+	}
+
+	private void submitDropRequest() {
+		String reason = taReason.getText().trim();
+		if (reason.isEmpty() || reason.length() > 255) {
+			say(reason.isEmpty() ? "Please write a reason." : "Please keep the reason under 255 characters.");
+			return;
+		}
+		try {
+			Database.update("UPDATE Applicant_Courses SET courseStatus = 'Drop Request', dropreason = ? "
+					+ "WHERE applicant_courseID = ? AND courseStatus = 'Active'", reason, Integer.valueOf(applicantCourseID));
+			loadEC();
+			say("Request submitted successfully.");
+			switchPanel(panel_4_1);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
+	/** Pretend payment: card and account details are only checked for being filled in, never saved. */
+	private void pay(JTextField amountField, JTextField... details) {
+		for (JTextField field : details) {
+			if (field.getDocument().getLength() == 0) {
+				say("Please input all text fields.");
+				return;
+			}
+		}
+		int amount = Checks.amount(amountField.getText());
+		try {
+			boolean paid = Fees.payInFull(studentID, amount);
+			loadInitial_TotalPayment();
+			if (!paid) {
+				say("Please pay the required amount: Php " + Math.max(0, totalFeesValue) + ".");
+				return;
+			}
+			String email = Database.query("SELECT email FROM Applicants WHERE studID = ?", rs -> rs.next() ? rs.getString(1) : "", studentID);
+			Mailer.sendInBackground(email, "Payment Confirmation - Successful Payment", "Dear " + fullname + ", \n"
+					+ "We are pleased to inform you that your payment has been successfully processed. \n\n"
+					+ "Payment Details:\n\n"
+					+ "Amount Paid: Php " + amount + "\n\n"
+					+ "Your payment has been successfully credited, and your account is now updated. If you have any further questions or need assistance, feel free to reach out to our support team. \n\n"
+					+ "Thank you for your prompt payment! \n\n"
+					+ "Best regards,\n"
+					+ "Frances University");
+			amountField.setText("");
+			for (JTextField field : details) {
+				field.setText("");
+			}
+			say("Payment successful!" + (Mailer.isConfigured() ? " We will send you an email shortly." : ""));
+			switchPanel(panel_4);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
 	/**
 	 * Create the frame.
 	 */
 	public Student(String fullname, String studentID, String block, String type, String semester, String programYear, String program, String regStatus) {
+		this.fullname = fullname;
+		this.studentID = studentID;
+		this.regStatus = regStatus;
 		setIconImage(Toolkit.getDefaultToolkit().getImage(Student.class.getResource("/images/logo.png")));
 		setTitle("Frances University (Student Dashboard)");
 		setResizable(false);
@@ -738,6 +573,13 @@ public void loadStudentCOR(String studentID) {
 		
 		JLabel lblEnrolled = new JLabel("ENROLLED");
 		lblEnrolled.setForeground(new Color(0, 128, 0));
+		if ("Rejected".equals(regStatus)) {
+			lblEnrolled.setText("REJECTED");
+			lblEnrolled.setForeground(new Color(178, 34, 34));
+		} else if (!"Enrolled".equals(regStatus)) {
+			lblEnrolled.setText("PENDING");
+			lblEnrolled.setForeground(new Color(184, 110, 0));
+		}
 		lblEnrolled.setBounds(455, 127, 132, 25);
 		panel_8.add(lblEnrolled);
 		lblEnrolled.setFont(new Font("Bookman Old Style", Font.BOLD, 15));
@@ -766,7 +608,6 @@ public void loadStudentCOR(String studentID) {
 			lblCollege.setText("COLLEGE OF INFORMATICS AND COMPUTING SCIENCES");
 		}
 		
-		System.out.print(((Object)program).getClass().getName());
 		
 		JPanel panel_9 = new RoundedPanel(20);
 		panel_9.setBounds(25, 270, 300, 100);
@@ -776,34 +617,7 @@ public void loadStudentCOR(String studentID) {
 			public void mouseClicked(MouseEvent e) {
 				panel_9.setBackground(new Color(161, 137, 131, 150));
 				
-				try {
-					
-					connectDB();
-					String editprofile = "SELECT * FROM Applicants WHERE studID = '"+studentID+"'";
-					Statement st = con.createStatement();
-					rs = st.executeQuery(editprofile);
-					
-					while (rs.next()) {
-						
-						textField_1.setText(rs.getString("fname"));
-						textField_2.setText(rs.getString("mname"));
-						textField_3.setText(rs.getString("lname"));
-						textField_4.setText(rs.getString("dob"));
-						textField_6.setText(rs.getString("email"));
-						textField_7.setText(rs.getString("phone"));
-
-
-
-					}
-					
-					
-				} catch(Exception e1) {
-					
-				}
-				
-				
-				
-				switchPanel(panel_4_3);
+				openProfileForm();
 			}
 			@Override
 			public void mouseEntered(MouseEvent e) {
@@ -1124,7 +938,7 @@ public void loadStudentCOR(String studentID) {
 		textField.addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyReleased(KeyEvent e) {
-				filterEC();
+				Tables.search(tableEC, textField.getText());
 			}
 		});
 		textField.setFont(new Font("Tahoma", Font.PLAIN, 14));
@@ -1152,49 +966,7 @@ public void loadStudentCOR(String studentID) {
 		});
 		btnDrop.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				int selectedRow = tableEC.getSelectedRow();
-
-				try {
-					DefaultTableModel dtm = (DefaultTableModel)tableEC.getModel();
-					String courseStatus = (String) (dtm.getValueAt(selectedRow, 10).toString());
-
-					 
-	                if (selectedRow == -1) {
-	                    JOptionPane.showMessageDialog(null, "Please select a course first.");
-	                    
-	                } else if (courseStatus.equals("Dropped") || courseStatus.equals("Drop Request")) {
-	                    JOptionPane.showMessageDialog(null, "Please select an Active course only.");
-	                	return;
-	                	
-	                } else {
-	                	
-	            		int selectedRow1 = tableEC.getSelectedRow();
-	            			
-						String program = (String) tableEC.getValueAt(selectedRow1, 11);
-						String semester = (String) tableEC.getValueAt(selectedRow1, 6);
-						String courseCode = (String) tableEC.getValueAt(selectedRow1, 3);
-						String courseName = (String) tableEC.getValueAt(selectedRow1, 4);
-						String instructor = (String) tableEC.getValueAt(selectedRow1, 7);
-						String units = (String) tableEC.getValueAt(selectedRow1, 8);
-						applicantCourseID = (String) tableEC.getValueAt(selectedRow1, 0);
-	    				
-						lblDropProgram.setText(program);
-						lblDropSemester.setText(semester);
-						lblDropCode.setText(courseCode);
-						lblDropName.setText(courseName);
-						lblDropInstructor.setText(instructor);
-						lblDropUnits.setText(units);
-						
-	    				switchPanel(panel_4_1_1);
-	                }
-				}catch(Exception e1){
-					System.out.println(e1.toString());
-                    JOptionPane.showMessageDialog(null, "Please select a course first.");
-                    return;
-				}
-				
-				
+				openDropForm();
 			}
 		});
 		btnDrop.setText("Drop");
@@ -1243,7 +1015,6 @@ public void loadStudentCOR(String studentID) {
 			}
 		));
 		scrollPane_1.setViewportView(tableStudentFees);
-		loadStudentFees(studentID);
 		
 		RoundedButton btnBack_1 = new RoundedButton("Next");
 		btnBack_1.addMouseListener(new MouseAdapter() {
@@ -1269,7 +1040,7 @@ public void loadStudentCOR(String studentID) {
 		btnBack_1.setBounds(42, 73, 105, 31);
 		panel_4_2.add(btnBack_1);
 		
-		RoundedButton btnProceed = new RoundedButton("Next");
+		btnProceed = new RoundedButton("Next");
 		btnProceed.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseEntered(MouseEvent e) {
@@ -1316,7 +1087,6 @@ public void loadStudentCOR(String studentID) {
 		lblPaymentStatus.setFont(new Font("Bookman Old Style", Font.BOLD, 15));
 		lblPaymentStatus.setBounds(180, 73, 344, 30);
 		panel_4_2.add(lblPaymentStatus);
-		loadInitial_TotalPayment(studentID);
 		
 		panel_4_3 = new JPanel();
 		panel_4_3.setBackground(new Color(255, 237, 223));
@@ -1531,38 +1301,7 @@ public void loadStudentCOR(String studentID) {
 		});
 		btnConfirm.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				String fname = textField_1.getText();
-				String mname = textField_2.getText();
-				String lname = textField_3.getText();
-				String dob = textField_4.getText();
-				String age = textField_5.getText();
-				String email = textField_6.getText();
-				String phone = textField_7.getText();
-				
-				try {
-					
-					connectDB();
-					String updateinfo = "UPDATE Applicants SET fname = ?, mname = ?, lname = ?, dob = ?, age = ?, email = ?, phone = ? WHERE studID = '"+studentID+"'";
-					pst = con.prepareStatement(updateinfo);
-	
-					pst.setString(1, fname);
-					pst.setString(2, mname);
-					pst.setString(3, lname);
-					pst.setString(4, dob);
-					pst.setString(5, age);
-					pst.setString(6, email);
-					pst.setString(7, phone);
-					
-					pst.executeUpdate();
-					
-					JOptionPane.showMessageDialog(null, "Information UPDATED successfully.");
-					switchPanel(panel_4);
-					
-				}catch(Exception e1) {
-					System.out.println(e1.toString());
-
-				}
+				saveProfile();
 			}
 		});
 		btnConfirm.setText("Confirm");
@@ -1619,7 +1358,7 @@ public void loadStudentCOR(String studentID) {
 		separator_2_3_2.setBounds(10, 77, 1100, 10);
 		panelCOR.add(separator_2_3_2);
 		
-		JLabel lblGColleges_1_1 = new JLabel("ENROLLED");
+		JLabel lblGColleges_1_1 = new JLabel(lblEnrolled.getText());
 		lblGColleges_1_1.setHorizontalAlignment(SwingConstants.LEFT);
 		lblGColleges_1_1.setForeground(new Color(0, 0, 255));
 		lblGColleges_1_1.setFont(new Font("Book Antiqua", Font.PLAIN, 40));
@@ -1945,30 +1684,7 @@ public void loadStudentCOR(String studentID) {
 		});
 		btnSubmit.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				String reason = taReason.getText();
-				int applicantCourseIDInt = Integer.parseInt(applicantCourseID);
-
-				try {
-					
-					connectDB();
-					String dropCourse = "UPDATE Applicant_Courses SET courseStatus = 'Drop Request', dropreason = ? "
-									  + "WHERE applicant_courseID = ?;";
-					pst = con.prepareStatement(dropCourse);
-					
-					pst.setString(1, reason);
-					pst.setInt(2, applicantCourseIDInt);
-					pst.executeUpdate();
-					
-					loadEC(studentID);
-					
-					JOptionPane.showMessageDialog(null, "Request submitted successfully.");
-					switchPanel(panel_4_1);
-					
-				} catch (Exception e1) {
-					System.out.println(e1.toString());
-				}
-		
+				submitDropRequest();
 			}
 		});
 		btnSubmit.setText("Submit");
@@ -2399,61 +2115,7 @@ public void loadStudentCOR(String studentID) {
 		});
 		btnPay_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				if(textField_8.getText().isEmpty() || textField_9.getText().isEmpty() || textField_10.getText().isEmpty() || tfCreditAmount.getText().isEmpty()) {
-					
-                    JOptionPane.showMessageDialog(null, "Please input all text fields.");
-                    return;
-				}
-				
-				String creditdebitpayment = tfCreditAmount.getText();
-				int creditdebitamount = Integer.parseInt(creditdebitpayment);
-				
-				if(creditdebitamount == totalFeesValue) {
-					
-					try {
-						
-						connectDB();
-						String updateFinalPayment = "UPDATE Applicants SET finalpayment = ? WHERE studID = '"+studentID+"';";
-						pst = con.prepareStatement(updateFinalPayment);		
-						
-						pst.setInt(1, creditdebitamount);
-						pst.executeUpdate();
-						
-						loadInitial_TotalPayment(studentID);
-	                    JOptionPane.showMessageDialog(null, "Payment successful! We will send you an email  shortly.");
-	                    
-	                    String paymentConfirmation = "Dear "+fullname+", \n"
-								 + "We are pleased to inform you that your payment has been successfully processed. \n\n"
-								 + "Payment Details:\n\n"
-								 + "Amount Paid: Php "+creditdebitamount+"\n\n"
-								 + "Your payment has been successfully credited, and your account is now updated. If you have any further questions or need assistance, feel free to reach out to our support team. \n\n"
-								 + "Thank you for your prompt payment! \n\n"
-								 + "Best regards,\n"
-								 + "Frances University";
-				
-	                    sendEmail("Payment Confirmation - Successful Payment", paymentConfirmation);
-	                    
-	                    JOptionPane.showMessageDialog(null, "Payment confirmation has been sent to your email.");
-	                    
-	                    if (totalFeesValue == 0) {
-	            			lblPaymentStatus.setText("PAYMENT STATUS: COMPLETED!");
-	            			btnProceed.setEnabled(false);
-	            		} else {
-	            			lblPaymentStatus.setText("PAYMENT STATUS: PENDING");
-	            			btnProceed.setEnabled(true);
-	            		}
-	                    
-	                    switchPanel(panel_4);
-
-						
-					} catch(Exception e1) {
-						System.out.println(e1.toString());
-					}
-					
-				} else {
-                    JOptionPane.showMessageDialog(null, "Please pay the required amount: Php "+totalFeesValue+".");
-				}
+				pay(tfCreditAmount, textField_8, textField_9, textField_10, passwordField);
 			}
 		});
 		btnPay_1.setText("Pay");
@@ -2568,60 +2230,7 @@ public void loadStudentCOR(String studentID) {
 		});
 		btnEnter_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				if(textField_13.getText().isEmpty()) {
-					
-                    JOptionPane.showMessageDialog(null, "Please provide your account number.");
-                    return;
-				}
-				
-				String creditdebitpayment = tfEwalletAmount.getText();
-				int creditdebitamount = Integer.parseInt(creditdebitpayment);
-				
-				if(creditdebitamount == totalFeesValue) {
-					
-					try {
-						
-						connectDB();
-						String updateFinalPayment = "UPDATE Applicants SET finalpayment = ? WHERE studID = '"+studentID+"';";
-						pst = con.prepareStatement(updateFinalPayment);		
-						
-						pst.setInt(1, creditdebitamount);
-						pst.executeUpdate();
-						
-						loadInitial_TotalPayment(studentID);
-	                    JOptionPane.showMessageDialog(null, "Payment successful! We will send you an email  shortly.");
-	                    
-	                    String paymentConfirmation = "Dear "+fullname+", \n"
-								 + "We are pleased to inform you that your payment has been successfully processed. \n\n"
-								 + "Payment Details:\n\n"
-								 + "Amount Paid: Php "+creditdebitamount+"\n\n"
-								 + "Your payment has been successfully credited, and your account is now updated. If you have any further questions or need assistance, feel free to reach out to our support team. \n\n"
-								 + "Thank you for your prompt payment! \n\n"
-								 + "Best regards,\n"
-								 + "Frances University";
-				
-	                    sendEmail("Payment Confirmation - Successful Payment", paymentConfirmation);
-	                    
-	                    JOptionPane.showMessageDialog(null, "Payment confirmation has been sent to your email.");
-	                    
-	                    if (totalFeesValue == 0) {
-	            			lblPaymentStatus.setText("PAYMENT STATUS: COMPLETED!");
-	            			btnProceed.setEnabled(false);
-	            		} else {
-	            			lblPaymentStatus.setText("PAYMENT STATUS: PENDING");
-	            			btnProceed.setEnabled(true);
-	            		}
-	                    switchPanel(panel_4);
-
-						
-					} catch(Exception e1) {
-						System.out.println(e1.toString());
-					}
-					
-				} else {
-                    JOptionPane.showMessageDialog(null, "Please pay the required amount: Php "+totalFeesValue+".");
-				}
+				pay(tfEwalletAmount, textField_13);
 			}
 		});
 		btnEnter_1.setText("Enter");
@@ -2724,25 +2333,14 @@ public void loadStudentCOR(String studentID) {
 		lblNewLabel_2_4.setIcon(new ImageIcon(Student.class.getResource("/images/campus-bg.jpg")));
 		lblNewLabel_2_4.setBounds(0, 70, 1184, 66);
 		contentPane.add(lblNewLabel_2_4);
-		loadEC(studentID);
-		lblAmountCreditDebit.setText(""+totalFeesValue);
 		
 		passwordField = new JPasswordField();
 		passwordField.setBounds(230, 350, 160, 30);
 		panel_credit.add(passwordField);
-		lblAmountEwallet.setText(""+totalFeesValue);
-		loadSched(studentID);
-		loadStudentCOR(studentID);
-		
-		if (totalFeesValue == 0) {
-			lblPaymentStatus.setText("PAYMENT STATUS: COMPLETED!");
-			btnProceed.setEnabled(false);
-		} else {
-			lblPaymentStatus.setText("PAYMENT STATUS: PENDING");
-			btnProceed.setEnabled(true);
-		}
-		
+
+		loadEC();
+		loadSched();
+		loadStudentFees();
+		loadInitial_TotalPayment();
 	}
 }
-
-

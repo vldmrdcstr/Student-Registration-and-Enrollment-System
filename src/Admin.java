@@ -1,4 +1,9 @@
 import java.awt.EventQueue;
+import java.util.Map;
+import java.util.List;
+import java.util.HashMap;
+import java.util.Arrays;
+import java.util.ArrayList;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -16,14 +21,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.Properties;
 import java.awt.Toolkit;
 import javax.swing.JLayeredPane;
 import java.awt.CardLayout;
@@ -32,18 +30,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTable;
 import javax.swing.JScrollPane;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableColumn;
-import javax.swing.table.TableColumnModel;
-import javax.swing.table.TableRowSorter;
 
-import jakarta.mail.Authenticator;
-import jakarta.mail.Message;
-import jakarta.mail.MessagingException;
-import jakarta.mail.PasswordAuthentication;
-import jakarta.mail.Session;
-import jakarta.mail.Transport;
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeMessage;
 
 import javax.swing.border.EtchedBorder;
 import javax.swing.event.ListSelectionEvent;
@@ -53,7 +40,6 @@ import javax.swing.DefaultComboBoxModel;
 import javax.swing.JTextField;
 import javax.swing.JTextPane;
 import javax.swing.ListSelectionModel;
-import javax.swing.RowFilter;
 
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -87,15 +73,11 @@ public class Admin extends JFrame {
 	JLabel lblHome, lblES, lblCM, lblAR, lblDR, lblEIS;
 	JPanel panel_4, panel_5, panel_6, panel_7, panel_8, panel_9, panel_6_1, panel_6_2, panel_7_1, panel_9_1;
 	JPanel panelBar, panelBar2, panelBar3, panelBar4, panelBar5, panelBar6;
-	String selectedProgram, selectedYrLvl, selectedSemester, selectedType;
 	JComboBox<Object> cbProgram_1_1, cbYrLvl_1, cbSemester, cbType, cbProgram_1, cbYrLvl_3, cbSemester2, cbAddProgram, cbAddSemester, cbAddYearlvl,
 					  cbAddUnits, cbAddDOW, cbUpProgram, cbUpYearlvl, cbUpSemester, cbUpUnits, cbUpDOW, cbProgram, cbYrLvl, cbSemester3, cbDashboardSemester,
 					  cbProgram3, cbYrLvl3, cbSemester4;
 	JLabel lblNoOfCoursesValue;
 	JTextPane textPane;
-	String firstname, midname, lastname, dob, age, gender, nationality, permadd, curradd, email, phone, program, yearlvl, irregApplicantID; 
-	String father, mother, parentphone, guardian, relationship;
-	String prevschool, strandcourse, schooladd, schoolemail, telephone, type, block, semester, fullname; 
 	JLabel lblTotalIT, lblTotalCS, lblTotalCpE, lblTot1, lblTot2, lblTot3, lblTot4, lblStudID, lblProgram, lblYearlvl, lblSemester;
 	String irregProgram, irregSemester, irregStudID;
 	int irregApplicantIDInt;
@@ -118,512 +100,374 @@ public class Admin extends JFrame {
 	}
 
 	
-	Connection con;
-	Statement st;
-	PreparedStatement pst;
-	ResultSet rs;	
-	
 	public void switchPanel(JPanel panel) {
 		layeredPane.removeAll();
 		layeredPane.add(panel);
 		layeredPane.repaint();
 		layeredPane.revalidate();
 	}
-	
-	public void connectDB() { 
-		try {
 
-			Class.forName("org.postgresql.Driver");
-			con = DriverManager.getConnection("jdbc:postgresql://localhost:5432/FinalProjectOOP","postgres", "REMOVED-FROM-HISTORY");
-			
-		} catch (SQLException sqle) {
-	
-		} catch (ClassNotFoundException cnfe) {
-			
+	private void say(String message) {
+		JOptionPane.showMessageDialog(this, message);
+	}
+
+	/** Adds "AND column = ?" unless the box still shows its first item, which means "all". */
+	private static void addFilter(StringBuilder sql, List<Object> params, String column, JComboBox<Object> box) {
+		if (box.getSelectedIndex() > 0) {
+			sql.append(" AND ").append(column).append(" = ?");
+			params.add(box.getSelectedItem());
 		}
 	}
-	
-	public void adjustColumnWidths(JTable table) {
-	    TableColumnModel columnModel = table.getColumnModel();
-	    
-	    for (int column = 0; column < table.getColumnCount(); column++) {
-	        int maxWidth = 0;
-	        
-	        for (int row = 0; row < table.getRowCount(); row++) {
-	            Object value = table.getValueAt(row, column);
-	            int width = value != null ? value.toString().length() : 0;
-	            maxWidth = Math.max(maxWidth, width);
-	        }
-	        
-	        TableColumn tableColumn = columnModel.getColumn(column);
-	        tableColumn.setPreferredWidth(maxWidth * 5);
-	    }
-	}
-	
-	public void sendEmail(String subject, String body) {
-		
-		String host = "smtp.gmail.com";
-        final String username = "school@example.com";
-        final String password = "REMOVED-FROM-HISTORY"; 
-        
-        String recipient = "me@example.com";
 
-
-        // Set up properties for SMTP
-        Properties props = new Properties();
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.host", host);
-        props.put("mail.smtp.port", "587");
-
-        // Create the session
-        try {
-            Session session = Session.getInstance(props, new Authenticator() {
-                @Override
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(username, password);
-                }
-            });
-
-            // Create the message
-            Message message = new MimeMessage(session);
-            message.setFrom(new InternetAddress(username));
-            message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient));
-            message.setSubject(subject);
-            message.setText(body);
-
-            // Send the message
-            Transport.send(message);
-        } catch (MessagingException e) {
-            e.printStackTrace();
-        }
-    }
-	
-	private void filter(JTextField textfield, JTable table) {
-	    String sea = textfield.getText().trim();
-
-	    DefaultTableModel model = (DefaultTableModel) table.getModel();
-	    TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
-	    table.setRowSorter(sorter);
-
-	    if (sea.length() > 0) {
-	        sorter.setRowFilter(RowFilter.regexFilter("(?i)^" + sea)); 
-	    } else {
-	        sorter.setRowFilter(null);
-	    }
-	}
-	
 	public void dashboardMetrics() {
-	    connectDB();
-	    try {
-
-	    	String semesterFilter = (String) cbDashboardSemester.getSelectedItem();
-	        
-	        String totalIT = "SELECT COUNT(applicantID) AS totalIT FROM Applicants WHERE program = 'Bachelor of Science in Information Technology'";
-	        if (!"All Semesters".equals(semesterFilter)) {
-	            totalIT += " AND semester = '" + semesterFilter + "'";
-	        }
-	        
-	        PreparedStatement st = con.prepareStatement(totalIT);
-	        ResultSet rs = st.executeQuery();
-	        if (rs.next()) {
-	            int countIT = rs.getInt(1);
-	            lblTotalIT.setText(String.valueOf(countIT));
-	        }
-	        
-	        String totalCS = "SELECT COUNT(applicantID) AS totalCS FROM Applicants WHERE program = 'Bachelor of Science in Computer Science'";
-	        if (!"All Semesters".equals(semesterFilter)) {
-	            totalCS += " AND semester = '" + semesterFilter + "'";
-	        }
-	        PreparedStatement st1 = con.prepareStatement(totalCS);
-	        ResultSet rs1 = st1.executeQuery();
-	        if (rs1.next()) {
-	            int countCS = rs1.getInt(1);
-	            lblTotalCS.setText(String.valueOf(countCS));
-	        }
-	        
-	        String totalCpE = "SELECT COUNT(applicantID) AS totalCpE FROM Applicants WHERE program = 'Bachelor of Science in Computer Engineering'";
-	        if (!"All Semesters".equals(semesterFilter)) {
-	            totalCpE += " AND semester = '" + semesterFilter + "'";
-	        }
-	        PreparedStatement st2 = con.prepareStatement(totalCpE);
-	        ResultSet rs2 = st2.executeQuery();
-	        if (rs2.next()) {
-	            int countCpE = rs2.getInt(1);
-	            lblTotalCpE.setText(String.valueOf(countCpE));
-	        }
-	        
-	        String totalFirst = "SELECT COUNT(applicantID) AS totalFirst FROM Applicants WHERE yearlvl = '1st Year (Freshman)' AND regStatus = 'Enrolled'";
-	        if (!"All Semesters".equals(semesterFilter)) {
-	            totalFirst += " AND semester = '" + semesterFilter + "'";
-	        }
-	        PreparedStatement st3 = con.prepareStatement(totalFirst);
-	        ResultSet rs3 = st3.executeQuery();
-	        if (rs3.next()) {
-	            int countFirst = rs3.getInt(1);
-	            lblTot1.setText(String.valueOf(countFirst));
-	        }
-	        
-	        String totalSecond = "SELECT COUNT(applicantID) AS totalSecond FROM Applicants WHERE yearlvl = '2nd Year (Sophomore)' AND regStatus = 'Enrolled'";
-	        if (!"All Semesters".equals(semesterFilter)) {
-	            totalSecond += " AND semester = '" + semesterFilter + "'";
-	        }
-	        PreparedStatement st4 = con.prepareStatement(totalSecond);
-	        ResultSet rs4 = st4.executeQuery();
-	        if (rs4.next()) {
-	            int countSecond = rs4.getInt(1);
-	            lblTot2.setText(String.valueOf(countSecond));
-	        }
-	        
-	        String totalThird = "SELECT COUNT(applicantID) AS totalThird FROM Applicants WHERE yearlvl = '3rd Year (Junior)' AND regStatus = 'Enrolled'";
-	        if (!"All Semesters".equals(semesterFilter)) {
-	            totalThird += " AND semester = '" + semesterFilter + "'";
-	        }
-	        PreparedStatement st5 = con.prepareStatement(totalThird);
-	        ResultSet rs5 = st5.executeQuery();
-	        if (rs5.next()) {
-	            int countThird = rs5.getInt(1);
-	            lblTot3.setText(String.valueOf(countThird));
-	        }
-	        
-	        String totalFourth = "SELECT COUNT(applicantID) AS totalFourth FROM Applicants WHERE yearlvl = '4th Year (Senior)' AND regStatus = 'Enrolled'";
-	        if (!"All Semesters".equals(semesterFilter)) {
-	            totalFourth += " AND semester = '" + semesterFilter + "'";
-	        }
-	        PreparedStatement st6 = con.prepareStatement(totalFourth);
-	        ResultSet rs6 = st6.executeQuery();
-	        if (rs6.next()) {
-	            int countFourth = rs6.getInt(1);
-	            lblTot4.setText(String.valueOf(countFourth));
-	        }
-	        
-	    } catch (SQLException ex) {
-	        ex.printStackTrace();
-	    }
-	}
-
-	
-	public void loadAR(String programFilter, String yearlvlFilter, String semesterFilter, String typeFilter) {
-		
-		DefaultTableModel dtm = (DefaultTableModel)tableAR.getModel(); 
+		StringBuilder sql = new StringBuilder("SELECT "
+				+ "COUNT(*) FILTER (WHERE program = 'Bachelor of Science in Information Technology') AS it, "
+				+ "COUNT(*) FILTER (WHERE program = 'Bachelor of Science in Computer Science') AS cs, "
+				+ "COUNT(*) FILTER (WHERE program = 'Bachelor of Science in Computer Engineering') AS cpe, "
+				+ "COUNT(*) FILTER (WHERE regStatus = 'Enrolled' AND yearlvl LIKE '1st Year%') AS first, "
+				+ "COUNT(*) FILTER (WHERE regStatus = 'Enrolled' AND yearlvl LIKE '2nd Year%') AS second, "
+				+ "COUNT(*) FILTER (WHERE regStatus = 'Enrolled' AND yearlvl LIKE '3rd Year%') AS third, "
+				+ "COUNT(*) FILTER (WHERE regStatus = 'Enrolled' AND yearlvl LIKE '4th Year%') AS fourth "
+				+ "FROM Applicants WHERE 1 = 1");
+		List<Object> params = new ArrayList<>();
+		addFilter(sql, params, "semester", cbDashboardSemester);
 		try {
-			
-			connectDB();
-			
-			 StringBuilder loadAR = new StringBuilder();
-		        loadAR.append("SELECT applicantID, CONCAT(lname, ', ', fname, ' ', LEFT(mname, 1), '.') AS fullname, program, yearlvl, semester, type, inpayment ")
-		              .append("FROM Applicants ")
-		              .append("WHERE regStatus = 'Pending' ");
-
-		        // Add filters based on selected values
-		        if (!"Program".equals(programFilter) && programFilter != null) {
-		            loadAR.append("AND program = '").append(programFilter).append("' ");
-		        }
-
-		        if (!"Year Level".equals(yearlvlFilter) && yearlvlFilter != null) {
-		            loadAR.append("AND yearlvl = '").append(yearlvlFilter).append("' ");
-		        }
-
-		        if (!"Semester".equals(semesterFilter) && semesterFilter != null) {
-		            loadAR.append("AND semester = '").append(semesterFilter).append("' ");
-		        }
-
-		        if (!"Type".equals(typeFilter) && typeFilter != null) {
-		            loadAR.append("AND type = '").append(typeFilter).append("' ");
-		        }
-			
-			Statement st = con.createStatement();
-			rs = st.executeQuery(loadAR.toString());
-		
-			ResultSetMetaData rsmd = rs.getMetaData();
-			int j = rsmd.getColumnCount();
-			
-			dtm.setRowCount(0);
-			
-			while (rs.next()) {
-				Object[] row = new Object[7];
-				for(int i = 1; i<=j; i++) {
-					row[0] = rs.getString("fullname");
-					row[1] = rs.getString("program");
-					row[2] = rs.getString("yearlvl");
-					row[3] = rs.getString("semester");
-					row[4] = rs.getString("type");
-					row[5] = rs.getString("inpayment");
-					row[6] = rs.getString("applicantID");
-					
-				} 
-				dtm.addRow(row);
-				tableAR.setRowHeight(43);
-				tableAR.getColumnModel().getColumn(6).setMinWidth(0);
-				tableAR.getColumnModel().getColumn(6).setMaxWidth(0);
-				tableAR.getColumnModel().getColumn(6).setWidth(0);
-				adjustColumnWidths(tableAR);
-			}
-			
+			Database.query(sql.toString(), rs -> {
+				rs.next();
+				lblTotalIT.setText(rs.getString("it"));
+				lblTotalCS.setText(rs.getString("cs"));
+				lblTotalCpE.setText(rs.getString("cpe"));
+				lblTot1.setText(rs.getString("first"));
+				lblTot2.setText(rs.getString("second"));
+				lblTot3.setText(rs.getString("third"));
+				lblTot4.setText(rs.getString("fourth"));
+				return null;
+			}, params.toArray());
 		} catch (SQLException e) {
-			e.printStackTrace();
+			Database.showError(this, e);
 		}
 	}
-	
+
+	/** Applicant Requests: everyone still waiting for a decision. */
+	public void loadAR() {
+		StringBuilder sql = new StringBuilder("SELECT applicantID, " + Names.SQL_LAST_FIRST + " AS fullname, "
+				+ "program, yearlvl, semester, type, inpayment FROM Applicants WHERE regStatus = 'Pending'");
+		List<Object> params = new ArrayList<>();
+		addFilter(sql, params, "program", cbProgram_1_1);
+		addFilter(sql, params, "yearlvl", cbYrLvl_1);
+		addFilter(sql, params, "semester", cbSemester);
+		addFilter(sql, params, "type", cbType);
+		sql.append(" ORDER BY applicantID");
+		try {
+			Tables.fill(tableAR, sql.toString(), params,
+					"fullname", "program", "yearlvl", "semester", "type", "inpayment", "applicantID");
+			Tables.hide(tableAR, 6);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
+	/** Course Management: every course. */
 	public void loadCM() {
-	    DefaultTableModel dtm = (DefaultTableModel) tableCM.getModel();
-	    
-	    String programFilter = (String) cbProgram_1.getSelectedItem();
-	    String semesterFilter = (String) cbSemester2.getSelectedItem();
-	    String yearLevelFilter = (String) cbYrLvl_3.getSelectedItem();
-	    
-	    String loadCM = "SELECT courseCode, courseName, semester, yearlvl, instructor, units, CONCAT(dow, ' - (', time, ' ', room, ')') AS schedule, fees, dow, time, room, courseID, program FROM Courses WHERE 1 = 1";
-	    
-	    if (!"Program".equals(programFilter)) {
-	        loadCM += " AND program = '" + programFilter + "'";
-	    }
-	    if (!"Semester".equals(semesterFilter)) {
-	        loadCM += " AND semester = '" + semesterFilter + "'";
-	    }
-	    if (!"Year Level".equals(yearLevelFilter)) {
-	        loadCM += " AND yearlvl = '" + yearLevelFilter + "'"; 
-	    }
-	    
-	    loadCM += " ORDER BY courseID";
-	    
-	    try {
-	        connectDB();
-	        Statement st = con.createStatement();
-	        rs = st.executeQuery(loadCM);
-
-	        ResultSetMetaData rsmd = rs.getMetaData();
-	        int j = rsmd.getColumnCount();
-
-	        dtm.setRowCount(0);
-
-	        while (rs.next()) {
-				Object[] row = new Object[13];
-				for(int i = 1; i<=j; i++) {
-					row[0] = rs.getString("courseCode");
-					row[1] = rs.getString("courseName");
-					row[2] = rs.getString("semester");
-					row[3] = rs.getString("yearlvl");
-					row[4] = rs.getString("instructor");
-					row[5] = rs.getString("units");
-					row[6] = rs.getString("schedule");
-					row[7] = rs.getString("fees");
-					row[8] = rs.getString("dow");
-					row[9] = rs.getString("time");
-					row[10] = rs.getString("room");
-					row[11] = rs.getString("courseID");
-					row[12] = rs.getString("program");
-
-
-				} 
-				dtm.addRow(row);
-				tableCM.setRowHeight(43);
-				adjustColumnWidths(tableCM);
-				
-				tableCM.getColumnModel().getColumn(8).setMinWidth(0);
-				tableCM.getColumnModel().getColumn(8).setMaxWidth(0);
-				tableCM.getColumnModel().getColumn(8).setWidth(0);
-				tableCM.getColumnModel().getColumn(9).setMinWidth(0);
-				tableCM.getColumnModel().getColumn(9).setMaxWidth(0);
-				tableCM.getColumnModel().getColumn(9).setWidth(0);
-				tableCM.getColumnModel().getColumn(10).setMinWidth(0);
-				tableCM.getColumnModel().getColumn(10).setMaxWidth(0);
-				tableCM.getColumnModel().getColumn(10).setWidth(0);
-				tableCM.getColumnModel().getColumn(11).setMinWidth(0);
-				tableCM.getColumnModel().getColumn(11).setMaxWidth(0);
-				tableCM.getColumnModel().getColumn(11).setWidth(0);
-				tableCM.getColumnModel().getColumn(12).setMinWidth(0);
-				tableCM.getColumnModel().getColumn(12).setMaxWidth(0);
-				tableCM.getColumnModel().getColumn(12).setWidth(0);
-			}
-			
+		StringBuilder sql = new StringBuilder("SELECT courseCode, courseName, semester, yearlvl, instructor, units, "
+				+ "CONCAT(dow, ' - (', time, ' ', room, ')') AS schedule, fees, dow, time, room, courseID, program "
+				+ "FROM Courses WHERE 1 = 1");
+		List<Object> params = new ArrayList<>();
+		addFilter(sql, params, "program", cbProgram_1);
+		addFilter(sql, params, "semester", cbSemester2);
+		addFilter(sql, params, "yearlvl", cbYrLvl_3);
+		sql.append(" ORDER BY courseID");
+		try {
+			Tables.fill(tableCM, sql.toString(), params, "courseCode", "courseName", "semester", "yearlvl", "instructor",
+					"units", "schedule", "fees", "dow", "time", "room", "courseID", "program");
+			Tables.hide(tableCM, 8, 9, 10, 11, 12);
 		} catch (SQLException e) {
-			e.printStackTrace();
+			Database.showError(this, e);
 		}
 	}
 
-	
+	/** Enrolled Students. */
 	public void loadES() {
-	    DefaultTableModel dtm = (DefaultTableModel) tableES.getModel(); 
-
-	    String semesterFilter = (String) cbSemester3.getSelectedItem();
-	    String programFilter = (String) cbProgram.getSelectedItem();
-	    String yearLevelFilter = (String) cbYrLvl.getSelectedItem();
-
-	    String loadES = "SELECT program, studID, CONCAT(lname, ', ', fname, ' ', LEFT(mname, 1), '.') AS fullname, yearlvl, semester, type "
-	                    + "FROM Applicants WHERE regStatus = 'Enrolled'"; 
-
-	    if (!"Semester".equals(semesterFilter)) {
-	        loadES += " AND semester = '" + semesterFilter + "'";
-	    }
-	    if (!"Program".equals(programFilter)) {
-	        loadES += " AND program = '" + programFilter + "'";
-	    }
-	    if (!"Year Level".equals(yearLevelFilter)) {
-	        loadES += " AND yearlvl = '" + yearLevelFilter + "'";
-	    }
-
-	    loadES += " ORDER BY studID";
-
-	    try {
-	        connectDB();
-	        Statement st = con.createStatement();
-	        rs = st.executeQuery(loadES);
-
-	        ResultSetMetaData rsmd = rs.getMetaData();
-	        int j = rsmd.getColumnCount();
-
-	        dtm.setRowCount(0);  
-
-	        while (rs.next()) {
-	            Object[] row = new Object[6];
-	            for (int i = 1; i <= j; i++) {
-	                row[0] = rs.getString("program");
-	                row[1] = rs.getString("studID");
-	                row[2] = rs.getString("fullname");
-	                row[3] = rs.getString("yearlvl");
-	                row[4] = rs.getString("semester");
-	                row[5] = rs.getString("type");
-	            } 
-	            dtm.addRow(row);  
-	            tableES.setRowHeight(43); 
-	            adjustColumnWidths(tableES);
-	        }
-	    } catch (SQLException e) {
-	        e.printStackTrace();
-	    }
+		StringBuilder sql = new StringBuilder("SELECT program, studID, " + Names.SQL_LAST_FIRST + " AS fullname, "
+				+ "yearlvl, semester, type FROM Applicants WHERE regStatus = 'Enrolled'");
+		List<Object> params = new ArrayList<>();
+		addFilter(sql, params, "semester", cbSemester3);
+		addFilter(sql, params, "program", cbProgram);
+		addFilter(sql, params, "yearlvl", cbYrLvl);
+		sql.append(" ORDER BY studID");
+		try {
+			Tables.fill(tableES, sql.toString(), params, "program", "studID", "fullname", "yearlvl", "semester", "type");
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
 	}
 
-	
+	/** Irregular Students who were accepted and now need courses. */
 	public void loadIS() {
-	    DefaultTableModel dtm = (DefaultTableModel) tableIS.getModel();
-	    try {
-	        connectDB();
-	        
-	        String selectedProgram = cbProgram3.getSelectedItem().toString();
-	        String selectedYrLvl = cbYrLvl3.getSelectedItem().toString();
-	        String selectedSemester = cbSemester4.getSelectedItem().toString();
-
-	        StringBuilder loadISQuery = new StringBuilder("SELECT studID, CONCAT(lname, ', ', fname, ' ', LEFT(mname, 1), '.') AS fullname, program, semester, yearlvl, applicantID "
-	                + "FROM Applicants WHERE type = 'Irregular' AND regStatus = 'Course Pending'");
-
-	        if (!selectedProgram.equals("Program")) {
-	            loadISQuery.append(" AND program = '" + selectedProgram + "'");
-	        }
-	        if (!selectedYrLvl.equals("Year Level")) {
-	            loadISQuery.append(" AND yearlvl = '" + selectedYrLvl + "'");
-	        }
-	        if (!selectedSemester.equals("Semester")) {
-	            loadISQuery.append(" AND semester = '" + selectedSemester + "'");
-	        }
-
-	        Statement st = con.createStatement();
-	        rs = st.executeQuery(loadISQuery.toString());
-
-	        dtm.setRowCount(0); 
-
-	        while (rs.next()) {
-	            Object[] row = new Object[6];
-	            row[0] = rs.getString("studID");
-	            row[1] = rs.getString("fullname");
-	            row[2] = rs.getString("program");
-	            row[3] = rs.getString("semester");
-	            row[4] = rs.getString("yearlvl");
-	            row[5] = rs.getString("applicantID");
-
-
-	            dtm.addRow(row);
-	        }
-	        
-	        tableIS.setRowHeight(43);
-	        adjustColumnWidths(tableIS);
-	        tableIS.getColumnModel().getColumn(5).setMinWidth(0);
-	        tableIS.getColumnModel().getColumn(5).setMaxWidth(0);
-	        tableIS.getColumnModel().getColumn(5).setWidth(0);
-	    } catch (SQLException e) {
-	        e.printStackTrace();
-	    }
+		StringBuilder sql = new StringBuilder("SELECT studID, " + Names.SQL_LAST_FIRST + " AS fullname, program, semester, "
+				+ "yearlvl, applicantID FROM Applicants WHERE type = 'Irregular' AND regStatus = 'Course Pending'");
+		List<Object> params = new ArrayList<>();
+		addFilter(sql, params, "program", cbProgram3);
+		addFilter(sql, params, "yearlvl", cbYrLvl3);
+		addFilter(sql, params, "semester", cbSemester4);
+		sql.append(" ORDER BY applicantID");
+		try {
+			Tables.fill(tableIS, sql.toString(), params, "studID", "fullname", "program", "semester", "yearlvl", "applicantID");
+			Tables.hide(tableIS, 5);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
 	}
-	
+
+	/** Courses the selected irregular student can take. */
 	public void loadISE() {
-	    DefaultTableModel dtm = (DefaultTableModel) tableISE.getModel();
-	    
-	    try {
-	    	
-	        connectDB();
-	        String loadISEQuery = "SELECT courseCode, courseName, yearlvl, instructor, CONCAT(dow, ' - (', time, ' ', room, ')') AS schedule, courseID FROM Courses "
-				        		+ "WHERE program = '"+irregProgram+"' AND semester = '"+irregSemester+"' "
-				        		+ "ORDER BY yearlvl;";
-
-	        Statement st = con.createStatement();
-	        rs = st.executeQuery(loadISEQuery.toString());
-
-	        dtm.setRowCount(0); 
-	        while (rs.next()) {
-	            Object[] row = new Object[6];
-	            row[0] = rs.getString("courseCode");
-	            row[1] = rs.getString("courseName");
-	            row[2] = rs.getString("yearlvl");
-	            row[3] = rs.getString("instructor");
-	            row[4] = rs.getString("schedule");
-	            row[5] = rs.getString("courseID");
-
-	            dtm.addRow(row);
-	        }
-	        
-	        tableISE.setRowHeight(43);
-	        adjustColumnWidths(tableISE);
-	        tableISE.getColumnModel().getColumn(5).setMinWidth(0);
-	        tableISE.getColumnModel().getColumn(5).setMaxWidth(0);
-	        tableISE.getColumnModel().getColumn(5).setWidth(0);
-	        
-	    } catch (SQLException e) {
-	        e.printStackTrace();
-	    }
+		try {
+			Tables.fill(tableISE, "SELECT courseCode, courseName, yearlvl, instructor, "
+					+ "CONCAT(dow, ' - (', time, ' ', room, ')') AS schedule, courseID FROM Courses "
+					+ "WHERE program = ? AND semester = ? ORDER BY yearlvl, courseID",
+					Arrays.asList(irregProgram, irregSemester),
+					"courseCode", "courseName", "yearlvl", "instructor", "schedule", "courseID");
+			Tables.hide(tableISE, 5);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
 	}
-	
+
+	/** Drop Requests. */
 	public void loadDR() {
-	    DefaultTableModel dtm = (DefaultTableModel) tableDR.getModel();
-	    
-	    try {
-	    	
-	        connectDB();
-	        String loadDRQuery = "SELECT a.studID, CONCAT(lname, ', ', fname, ' ', LEFT(mname, 1), '.') AS fullname, c.courseCode, c.courseName, c.yearlvl, c.semester, ac.dropreason, ac.applicant_courseID "
-				        	   + "FROM Courses AS c "
-				        	   + "JOIN Applicant_Courses AS ac ON c.courseID = ac.courseID "
-				        	   + "JOIN Applicants AS a ON ac.applicantID = a.applicantID "
-				        	   + "WHERE courseStatus = 'Drop Request';";
-
-	        Statement st = con.createStatement();
-	        rs = st.executeQuery(loadDRQuery.toString());
-
-	        dtm.setRowCount(0); 
-	        while (rs.next()) {
-	            Object[] row = new Object[8];
-	            row[0] = rs.getString("studID");
-	            row[1] = rs.getString("fullname");
-	            row[2] = rs.getString("courseCode");
-	            row[3] = rs.getString("courseName");
-	            row[4] = rs.getString("yearlvl");
-	            row[5] = rs.getString("semester");
-	            row[6] = rs.getString("dropreason");
-	            row[7] = rs.getString("applicant_courseID");
-
-	            dtm.addRow(row);
-	        }
-	        
-	        tableDR.setRowHeight(43);
-	        adjustColumnWidths(tableDR);
-	        tableDR.getColumnModel().getColumn(6).setPreferredWidth(200);
-	        tableDR.getColumnModel().getColumn(6).setMaxWidth(250);
-	        tableDR.getColumnModel().getColumn(7).setMinWidth(0);
-	        tableDR.getColumnModel().getColumn(7).setMaxWidth(0);
-	        tableDR.getColumnModel().getColumn(7).setWidth(0);
-	        
-	    } catch (SQLException e) {
-	        e.printStackTrace();
-	    }
+		try {
+			Tables.fill(tableDR, "SELECT a.studID, " + Names.SQL_LAST_FIRST + " AS fullname, c.courseCode, c.courseName, "
+					+ "c.yearlvl, c.semester, ac.dropreason, ac.applicant_courseID FROM Courses AS c "
+					+ "JOIN Applicant_Courses AS ac ON c.courseID = ac.courseID "
+					+ "JOIN Applicants AS a ON ac.applicantID = a.applicantID "
+					+ "WHERE ac.courseStatus = 'Drop Request' ORDER BY ac.applicant_courseID", List.of(),
+					"studID", "fullname", "courseCode", "courseName", "yearlvl", "semester", "dropreason", "applicant_courseID");
+			tableDR.getColumnModel().getColumn(6).setPreferredWidth(200);
+			tableDR.getColumnModel().getColumn(6).setMaxWidth(250);
+			Tables.hide(tableDR, 7);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
 	}
-	
+
+	private void viewApplicant() {
+		if (!Tables.hasSelection(tableAR)) {
+			say("Please select a student first.");
+			return;
+		}
+		try {
+			Map<String, String> details = Database.query("SELECT * FROM Applicants WHERE applicantID = ?", rs -> {
+				Map<String, String> row = new HashMap<>();
+				if (rs.next()) {
+					for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
+						row.put(rs.getMetaData().getColumnName(i), rs.getString(i));
+					}
+				}
+				return row;
+			}, Integer.valueOf(Tables.selected(tableAR, 6)));
+			textPane.setText(ApplicantSummary.toHtml(details, 20));
+			textPane.setCaretPosition(0);
+			switchPanel(panel_7_1);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
+	/** Accepts or rejects the selected applicant and emails them the result. */
+	private void decideApplication(boolean accept) {
+		if (!Tables.hasSelection(tableAR)) {
+			say("Please select a student first.");
+			return;
+		}
+		int applicantID = Integer.parseInt(Tables.selected(tableAR, 6));
+		boolean regular = Tables.selected(tableAR, 4).equals("Regular");
+		String newStatus = !accept ? "Rejected" : regular ? "Enrolled" : "Course Pending";
+		try {
+			int changed = Database.update("UPDATE Applicants SET regStatus = ? WHERE applicantID = ? AND regStatus = 'Pending'",
+					newStatus, applicantID);
+			loadAR();
+			loadES();
+			loadIS();
+			dashboardMetrics();
+			if (changed == 0) {
+				say("This application was already decided.");
+				return;
+			}
+			String[] student = Database.query("SELECT fname, mname, lname, email FROM Applicants WHERE applicantID = ?", rs -> {
+				rs.next();
+				return new String[] { Names.firstLast(rs.getString(1), rs.getString(2), rs.getString(3)), rs.getString(4) };
+			}, applicantID);
+			if (accept) {
+				Mailer.sendInBackground(student[1], "Congratulations on Your Acceptance to Frances University!",
+						"Dear " + student[0] + ", \n"
+						+ "Congratulations! We are excited to inform you that you have been accepted to Frances University. We are thrilled to welcome you to our community and look forward to seeing you thrive in your academic journey.\n\n"
+						+ "If you have any questions or need assistance, feel free to reach out. We can't wait to have you with us!\n\n"
+						+ "Best regards,\n"
+						+ "Frances University");
+				say("Student Approved!");
+			} else {
+				Mailer.sendInBackground(student[1], "Update on Your Application to Frances University",
+						"Dear " + student[0] + ",\n"
+						+ "Thank you for your application to Frances University. After careful review, we regret to inform you that we are unable to offer you admission this year. "
+						+ "We understand this news may be disappointing, but encourage you to keep pursuing your goals.\n\n"
+						+ "If you have made any initial payment, please visit the cashier's office to process your refund.\n\n"
+						+ "If you have any questions, please don't hesitate to contact us. We wish you the best in your future endeavors.\n\n"
+						+ "Sincerely, \n"
+						+ "Frances University");
+				say("Student Rejected.");
+			}
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
+	/** Fills the enrollment screen with the selected irregular student. */
+	private void showIrregularStudent() {
+		if (!Tables.hasSelection(tableIS)) {
+			return;
+		}
+		irregStudID = Tables.selected(tableIS, 0);
+		irregProgram = Tables.selected(tableIS, 2);
+		irregSemester = Tables.selected(tableIS, 3);
+		irregApplicantIDInt = Integer.parseInt(Tables.selected(tableIS, 5));
+
+		lblStudID.setText("STUDENT ID: " + irregStudID);
+		lblProgram.setText(irregProgram.toUpperCase());
+		lblSemester.setText(irregSemester.toUpperCase());
+		lblYearlvl.setText(Tables.selected(tableIS, 4).toUpperCase());
+		countIrregularCourses();
+	}
+
+	private int countIrregularCourses() {
+		int count = 0;
+		try {
+			count = Database.number("SELECT COUNT(*) FROM Applicant_Courses WHERE applicantID = ? AND courseStatus <> 'Dropped'",
+					irregApplicantIDInt);
+			lblNoOfCoursesValue.setText(String.valueOf(count));
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+		return count;
+	}
+
+	/** Adds the selected course to the irregular student, but never the same course twice. */
+	private void enrollInCourse() {
+		if (!Tables.hasSelection(tableISE)) {
+			say("Please select a course first.");
+			return;
+		}
+		int applicantID = irregApplicantIDInt;
+		int courseID = Integer.parseInt(Tables.selected(tableISE, 5));
+		try {
+			boolean added = Database.inTransaction(con -> {
+				Database.query(con, "SELECT 1 FROM Applicants WHERE applicantID = ? FOR UPDATE", rs -> rs.next(), applicantID);
+				if (Database.update(con, "UPDATE Applicant_Courses SET courseStatus = 'Active', dropreason = NULL "
+						+ "WHERE applicantID = ? AND courseID = ? AND courseStatus = 'Dropped'", applicantID, courseID) > 0) {
+					return true;
+				}
+				return Database.update(con, "INSERT INTO Applicant_Courses (applicantID, courseID) SELECT ?, ? "
+						+ "WHERE NOT EXISTS (SELECT 1 FROM Applicant_Courses WHERE applicantID = ? AND courseID = ?)",
+						applicantID, courseID, applicantID, courseID) == 1;
+			});
+			countIrregularCourses();
+			say(added ? "Course enrolled successfully." : "This student already has that course.");
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
+	private void finishIrregularEnrollment() {
+		if (countIrregularCourses() == 0) {
+			say("Please enroll the student in at least one course first.");
+			return;
+		}
+		try {
+			Database.update("UPDATE Applicants SET regStatus = 'Enrolled' WHERE studID = ?", irregStudID);
+			loadES();
+			loadIS();
+			dashboardMetrics();
+			say("Student Enrolled.");
+			switchPanel(panel_9);
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
+	private void decideDropRequest(boolean approve) {
+		if (!Tables.hasSelection(tableDR)) {
+			say("Please select a request first.");
+			return;
+		}
+		try {
+			Database.update("UPDATE Applicant_Courses SET courseStatus = ? WHERE applicant_courseID = ? AND courseStatus = 'Drop Request'",
+					approve ? "Dropped" : "Active", Integer.valueOf(Tables.selected(tableDR, 7)));
+			loadDR();
+			say(approve ? "Request approved." : "Request rejected.");
+		} catch (SQLException e) {
+			Database.showError(this, e);
+		}
+	}
+
+	private void addCourse() {
+		boolean saved = saveCourse("INSERT INTO Courses (program, courseCode, courseName, semester, yearlvl, instructor, dow, time, room, units, fees) "
+				+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", null,
+				cbAddUnits, tfFees, cbAddProgram.getSelectedItem(), tfCourseCode.getText(), tfCourseName.getText(),
+				cbAddSemester.getSelectedItem(), cbAddYearlvl.getSelectedItem(), tfInstructor.getText(),
+				cbAddDOW.getSelectedItem(), tfAddTime.getText(), tfAddRoom.getText());
+		if (saved) {
+			for (JComboBox<?> box : List.of(cbAddProgram, cbAddSemester, cbAddYearlvl, cbAddUnits, cbAddDOW)) {
+				box.setSelectedIndex(0);
+			}
+			for (JTextField field : List.of(tfCourseCode, tfCourseName, tfInstructor, tfFees, tfAddTime, tfAddRoom)) {
+				field.setText("");
+			}
+			say("Course ADDED successfully.");
+		}
+	}
+
+	private void updateCourse() {
+		boolean saved = saveCourse("UPDATE Courses SET program = ?, courseCode = ?, courseName = ?, semester = ?, yearlvl = ?, "
+				+ "instructor = ?, dow = ?, time = ?, room = ?, units = ?, fees = ? WHERE courseID = ?", Integer.valueOf(tfCourseID.getText()),
+				cbUpUnits, tfUpFees, cbUpProgram.getSelectedItem(), tfUpCourseCode.getText(), tfUpCourseName.getText(),
+				cbUpSemester.getSelectedItem(), cbUpYearlvl.getSelectedItem(), tfUpInstructor.getText(),
+				cbUpDOW.getSelectedItem(), tfUpTime.getText(), tfUpRoom.getText());
+		if (saved) {
+			say("Course UPDATED successfully.");
+		}
+	}
+
+	private boolean saveCourse(String sql, Integer courseID, JComboBox<Object> units, JTextField fees, Object... details) {
+		List<Object> params = new ArrayList<>();
+		for (Object detail : details) {
+			String text = detail == null ? "" : detail.toString().trim();
+			if (text.isEmpty()) {
+				say("Please fill in every field.");
+				return false;
+			}
+			params.add(text);
+		}
+		int unitCount = Checks.amount(String.valueOf(units.getSelectedItem()));
+		int feeAmount = Checks.amount(fees.getText());
+		if (unitCount < 1 || feeAmount < 0) {
+			say("Please choose the number of units.");
+			return false;
+		}
+		params.add(unitCount);
+		params.add(feeAmount);
+		if (courseID != null) {
+			params.add(courseID);
+		}
+		try {
+			Database.update(sql, params.toArray());
+			loadCM();
+			switchPanel(panel_6);
+			return true;
+		} catch (SQLException e) {
+			Database.showError(this, e);
+			return false;
+		}
+	}
+
 	/**
 	 * Create the frame.
 	 */
@@ -760,6 +604,7 @@ public class Admin extends JFrame {
 				panelBar4.setBackground(new Color(91, 44, 0));
 				panelBar5.setBackground(new Color(251, 220, 0));
 				panelBar6.setBackground(new Color(91, 44, 0));
+				loadDR();
 				switchPanel(panel_8);
 			}
 			@Override
@@ -826,7 +671,7 @@ public class Admin extends JFrame {
 				panelBar4.setBackground(new Color(251, 220, 0));
 				panelBar5.setBackground(new Color(91, 44, 0));
 				panelBar6.setBackground(new Color(91, 44, 0));
-				loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
+				loadAR();
 				switchPanel(panel_7);
 			}
 			@Override
@@ -1215,12 +1060,7 @@ public class Admin extends JFrame {
 		cbProgram_1_1 = new JComboBox<Object>();
 		cbProgram_1_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				selectedProgram = (String) cbProgram_1_1.getSelectedItem();
-		        selectedYrLvl = (String) cbYrLvl_1.getSelectedItem();
-		        selectedSemester = (String) cbSemester.getSelectedItem();
-		        selectedType = (String) cbType.getSelectedItem();
-
-		        loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
+				loadAR();
 			}
 		});
 		cbProgram_1_1.setModel(new DefaultComboBoxModel<Object>(new String[] {"Program", "Bachelor of Science in Information Technology", "Bachelor of Science in Computer Science", "Bachelor of Science in Computer Engineering"}));
@@ -1231,12 +1071,7 @@ public class Admin extends JFrame {
 		cbYrLvl_1 = new JComboBox<Object>();
 		cbYrLvl_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				selectedProgram = (String) cbProgram_1_1.getSelectedItem();
-		        selectedYrLvl = (String) cbYrLvl_1.getSelectedItem();
-		        selectedSemester = (String) cbSemester.getSelectedItem();
-		        selectedType = (String) cbType.getSelectedItem();
-
-		        loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
+				loadAR();
 			}
 		});
 		cbYrLvl_1.setModel(new DefaultComboBoxModel<Object>(new String[] {"Year Level", "1st Year (Freshman)", "2nd Year (Sophomore)", "3rd Year (Junior)", "4th Year (Senior)"}));
@@ -1247,12 +1082,7 @@ public class Admin extends JFrame {
 		cbType = new JComboBox<Object>();
 		cbType.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				selectedProgram = (String) cbProgram_1_1.getSelectedItem();
-		        selectedYrLvl = (String) cbYrLvl_1.getSelectedItem();
-		        selectedSemester = (String) cbSemester.getSelectedItem();
-		        selectedType = (String) cbType.getSelectedItem();
-
-		        loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
+				loadAR();
 			}
 		});
 		cbType.setModel(new DefaultComboBoxModel<Object>(new String[] {"Type", "Regular", "Irregular"}));
@@ -1275,102 +1105,8 @@ public class Admin extends JFrame {
 		});
 		btnView.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				DefaultTableModel dtm = (DefaultTableModel)tableAR.getModel();
-				int selectedRows = tableAR.getSelectedRow();
-				
-				try {
-					try {
-						
-						int applicantID =  Integer.parseInt(dtm.getValueAt(selectedRows, 6).toString());
-						
-						connectDB();
-						String approveStud = "SELECT * FROM Applicants WHERE applicantID = "+applicantID+";";
-						st = con.createStatement();
-
-						try (ResultSet rs = st.executeQuery(approveStud)) {
-				               
-		                    if (rs.next()) {
-		                    	firstname = rs.getString("fname");
-		                    	midname = rs.getString("mname");
-		                    	lastname = rs.getString("lname");
-		                    	dob = rs.getString("dob");
-		                    	age = rs.getString("age");
-		                    	gender = rs.getString("gender");
-		                    	nationality = rs.getString("nationality");
-		                    	permadd = rs.getString("permadd");
-		                    	curradd = rs.getString("curradd");
-		                    	email = rs.getString("email");
-		                    	phone = rs.getString("phone");
-		                    	father = rs.getString("father");
-		                    	mother = rs.getString("mother");
-		                    	guardian = rs.getString("guardian");
-		                    	relationship = rs.getString("relationship");
-		                    	parentphone = rs.getString("parphone");
-		                    	prevschool = rs.getString("prevschool");
-		                    	strandcourse = rs.getString("strand_prog");
-		                    	schooladd = rs.getString("schadd");
-		                    	schoolemail = rs.getString("schEmail");
-		                    	telephone = rs.getString("schphone");
-		                    	type = rs.getString("type");
-		                    	yearlvl = rs.getString("yearlvl");
-		                    	program = rs.getString("program");
-		                    	block = rs.getString("block");
-		                    	semester = rs.getString("semester");
-		                    			          	                   
-		                    } 
-		                }				
-
-					} catch (Exception e1) {
-						System.out.println(e1.toString());
-						JOptionPane.showMessageDialog(null, "Please select a student first.", "Error", JOptionPane.INFORMATION_MESSAGE);
-						return;
-					}
-					
-					textPane.setText("<html><head><style> body { font-size: 20px; }</style></head><body>"
-						    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;PERSONAL INFORMATION</b><br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Name:</b> " + lastname + ", " + firstname + " " + midname.substring(0, 1) + ".<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Date of Birth:</b> " + dob + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Age:</b> " + age + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Gender:</b> " + gender + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Nationality:</b> " + nationality + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Permanent Address:</b> " + permadd + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Current Address:</b> " + curradd + "<br><br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contact Information:</b> <br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Email: </b>" + email + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Phone Number: </b>" + phone + "<br>"
-						    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;GUARDIAN/PARENT INFORMATION</b><br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Father:</b> " + father + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Mother:</b> " + mother + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Guardian:</b> " + guardian + "  <b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Relationship to Student:</b> " + relationship + "<br><br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contact Information:</b> <br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Phone Number: </b>" + parentphone + "<br>"
-						    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;PREVIOUS SCHOOL INFORMATION</b><br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;School Name:</b> " + prevschool + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Academic Strand/Program Taken:</b> " + strandcourse + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;School Address:</b> " + schooladd + "<br><br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contact Information:</b> <br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;School Email:</b> " + schoolemail + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Telephone Number:</b> " + telephone + "<br>"
-						    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;REGISTRATION INFORMATION</b><br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Program:</b> " + program + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Year Level:</b> " + yearlvl + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Semester:</b> " + semester + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Student Type:</b> " + type + "<br>"
-						    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Block:</b> " + block + "<br>"
-						    + "<p>-------------------------------------------------------------------------------------------------------</p><br>"
-						    + "</body></html>");
-					
-					textPane.setCaretPosition(0);
-					
-				} catch (NullPointerException npe) {
-					
-				}
-				
-				
-				switchPanel(panel_7_1);
-			} 
+				viewApplicant();
+			}
 		});
 		btnView.setText("View");
 		btnView.setForeground(Color.WHITE);
@@ -1394,66 +1130,7 @@ public class Admin extends JFrame {
 		});
 		btnAccept.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				DefaultTableModel dtm = (DefaultTableModel)tableAR.getModel();
-				int selectedRows = tableAR.getSelectedRow();
-				
-				try {
-					
-					int applicantID =  Integer.parseInt(dtm.getValueAt(selectedRows, 6).toString());
-					String studentType = (String) dtm.getValueAt(selectedRows, 4);
-					
-					if (studentType.equals("Regular")) {
-						
-						connectDB();
-						String approveStud = "UPDATE Applicants SET regStatus = 'Enrolled' WHERE applicantID = ? AND type = 'Regular';";
-						pst = con.prepareStatement(approveStud);
-						
-						pst.setInt(1, applicantID);
-						pst.executeUpdate();
-						
-					} else if(studentType.equals("Irregular")) {
-						
-						connectDB();
-						String approveStud = "UPDATE Applicants SET regStatus = 'Course Pending' WHERE applicantID = ? AND type = 'Irregular';";
-						pst = con.prepareStatement(approveStud);
-						
-						pst.setInt(1, applicantID);
-						pst.executeUpdate();
-					}
-						
-					dtm.setRowCount(0);
-					loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
-					loadES();
-					loadIS();
-					dashboardMetrics();
-					
-					String nameStud = "SELECT CONCAT(fname, ' ', LEFT(mname, 1), '. ', lname ) AS fullname FROM Applicants WHERE applicantID = "+applicantID+";";
-					st = con.createStatement();
-
-					try (ResultSet rs = st.executeQuery(nameStud)) {
-	                    if (rs.next()) {
-	                    	fullname = rs.getString("fullname");
-	                    }
-					}
-					
-					String acceptmsg = "Dear "+fullname+", \n"
-									 + "Congratulations! We are excited to inform you that you have been accepted to Frances University. We are thrilled to welcome you to our community and look forward to seeing you thrive in your academic journey.\n\n"
-									 + "If you have any questions or need assistance, feel free to reach out. We can’t wait to have you with us!\n\n"
-									 + "Best regards,\n"
-									 + "Frances University";
-					
-					sendEmail("Congratulations on Your Acceptance to Frances University!", acceptmsg);
-					
-					JOptionPane.showMessageDialog(null, "Student Approved!");
-					
-
-				} catch (Exception e1) {
-					System.out.println(e1.toString());
-					JOptionPane.showMessageDialog(null, "Please select a student first.", "Error", JOptionPane.INFORMATION_MESSAGE);
-					return;
-				}
-				
+				decideApplication(true);
 			}
 		});
 		btnAccept.setText("Accept");
@@ -1479,53 +1156,7 @@ public class Admin extends JFrame {
 		});
 		btnReject2.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				DefaultTableModel dtm = (DefaultTableModel)tableAR.getModel();
-				int selectedRows = tableAR.getSelectedRow();
-				
-				try {
-					
-					int applicantID =  Integer.parseInt(dtm.getValueAt(selectedRows, 6).toString());
-					
-					connectDB();
-					String rejectStud = "UPDATE Applicants SET regStatus = 'Rejected' WHERE applicantID = ?;";
-					pst = con.prepareStatement(rejectStud);
-					
-					pst.setInt(1, applicantID);
-					pst.executeUpdate();
-										
-					dtm.setRowCount(0);
-					loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
-					loadES();
-					dashboardMetrics();
-
-					String nameStud = "SELECT CONCAT(fname, ' ', LEFT(mname, 1), '. ', lname ) AS fullname FROM Applicants WHERE applicantID = "+applicantID+";";
-					st = con.createStatement();
-
-					try (ResultSet rs = st.executeQuery(nameStud)) {
-	                    if (rs.next()) {
-	                    	fullname = rs.getString("fullname");
-	                    }
-					}
-					
-					String rejectmsg = "Dear "+fullname+",\n"
-									 + "Thank you for your application to Frances University. After careful review, we regret to inform you that we are unable to offer you admission this year. "
-									 + "We understand this news may be disappointing, but encourage you to keep pursuing your goals.\n\n"
-									 + "If you have made any initial payment, please visit the cashier's office to process your refund.\n\n"
-									 + "If you have any questions, please don't hesitate to contact us. We wish you the best in your future endeavors.\n\n"
-									 + "Sincerely, \n"
-									 + "Frances University";
-					
-					sendEmail("Update on Your Application to Frances University", rejectmsg);
-					
-					JOptionPane.showMessageDialog(null, "Student Rejected.");
-					
-
-				} catch (Exception e1) {
-					System.out.println(e1.toString());
-					JOptionPane.showMessageDialog(null, "Please select a student first.", "Error", JOptionPane.INFORMATION_MESSAGE);
-					return;
-				}
+				decideApplication(false);
 			}
 		});
 		btnReject2.setText("Reject");
@@ -1538,12 +1169,7 @@ public class Admin extends JFrame {
 		cbSemester = new JComboBox<Object>();
 		cbSemester.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				selectedProgram = (String) cbProgram_1_1.getSelectedItem();
-		        selectedYrLvl = (String) cbYrLvl_1.getSelectedItem();
-		        selectedSemester = (String) cbSemester.getSelectedItem();
-		        selectedType = (String) cbType.getSelectedItem();
-
-		        loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
+				loadAR();
 			}
 		});
 		cbSemester.setModel(new DefaultComboBoxModel<Object>(new String[] {"Semester", "1st Semester", "2nd Semester"}));
@@ -1790,8 +1416,8 @@ public class Admin extends JFrame {
 		textField = new JTextField();
 		textField.addKeyListener(new KeyAdapter() {
 			@Override
-			public void keyTyped(KeyEvent e) {
-				filter(textField, tableES);
+			public void keyReleased(KeyEvent e) {
+				Tables.search(tableES, textField.getText());
 			}
 		});
 		textField.setFont(new Font("Tahoma", Font.PLAIN, 14));
@@ -1835,45 +1461,12 @@ public class Admin extends JFrame {
 		tableIS = new JTable();
 		
 		tableIS.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-		    @Override
-		    public void valueChanged(ListSelectionEvent e) {
-
-		    	if (!e.getValueIsAdjusting() && tableIS.getSelectedRow() != -1) {
-
-		    		int selectedRow = tableIS.getSelectedRow();
-		            
-		    		String originalProgram = (String) tableIS.getValueAt(selectedRow, 2);
-		    		String originalSemester = (String) tableIS.getValueAt(selectedRow, 3);
-
-		    		lblStudID.setText("STUDENT ID: "+ ((String) tableIS.getValueAt(selectedRow, 0)));
-		    		lblProgram.setText(originalProgram.toUpperCase());
-		    		lblYearlvl.setText(((String) tableIS.getValueAt(selectedRow, 4)).toUpperCase());
-		    		lblSemester.setText(originalSemester.toUpperCase());
-
-		    		irregProgram = originalProgram; 
-		    		irregSemester = originalSemester;  
-		    		irregStudID = (String) tableIS.getValueAt(selectedRow, 0);
-		    		
-		    		irregApplicantID = (String) tableIS.getValueAt(selectedRow, 5);
-		    		
-		    		irregApplicantIDInt = Integer.parseInt(irregApplicantID);
-		    		
-		    		try {
-		    			String countCourses = "SELECT COUNT(applicant_courseID) AS total_coures "
-    							+ "FROM Applicant_Courses "
-    							+ "WHERE applicantID = "+irregApplicantIDInt+";";
-				        PreparedStatement st = con.prepareStatement(countCourses);
-				        ResultSet rs = st.executeQuery();
-				        if (rs.next()) {
-				            int countIrregCourses = rs.getInt(1);
-				            lblNoOfCoursesValue.setText(String.valueOf(countIrregCourses));
-				        }
-		    		} catch (Exception e2) {
-		    		}
-		    		
-		    		
-		        }
-		    }
+			@Override
+			public void valueChanged(ListSelectionEvent e) {
+				if (!e.getValueIsAdjusting()) {
+					showIrregularStudent();
+				}
+			}
 		});
 		
 		tableIS.setFillsViewportHeight(true);
@@ -2008,41 +1601,7 @@ public class Admin extends JFrame {
 		});
 		btnApprove.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				DefaultTableModel dtm = (DefaultTableModel)tableDR.getModel();
-				int selectedRow = tableDR.getSelectedRow();
-				 
-                if (selectedRow == -1) {
-                    JOptionPane.showMessageDialog(null, "Please select a request first.");
-                } else {
-                	
-                	String applicantCourseID = (String) tableDR.getValueAt(selectedRow, 7);
-    				int applicantCourseIDInt = Integer.parseInt(applicantCourseID);
-                	
-                	try {
-                		
-                		connectDB();
-                    	String approveDrop = "UPDATE Applicant_Courses SET courseStatus = 'Dropped'"
-                    					   + "WHERE applicant_courseID = ?;";
-                    	
-    					pst = con.prepareStatement(approveDrop);
-    					pst.setInt(1, applicantCourseIDInt);
-    					
-						pst.executeUpdate();
-
-						dtm.setRowCount(0);
-						loadDR();
-						
-						JOptionPane.showMessageDialog(null, "Request approved.");
-    					
-                	} catch(Exception e1) {
-    					System.out.println(e1.toString());
-                        JOptionPane.showMessageDialog(null, "Please select a request first.");
-                        return;
-                	}
-                	
-                }
-				
+				decideDropRequest(true);
 			}
 		});
 		btnApprove.setText("Approve");
@@ -2066,41 +1625,7 @@ public class Admin extends JFrame {
 		});
 		btnReject.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				DefaultTableModel dtm = (DefaultTableModel)tableDR.getModel();
-				int selectedRow = tableDR.getSelectedRow();
-				 
-                if (selectedRow == -1) {
-                    JOptionPane.showMessageDialog(null, "Please select a request first.");
-                } else {
-                	
-                	String applicantCourseID = (String) tableDR.getValueAt(selectedRow, 7);
-    				int applicantCourseIDInt = Integer.parseInt(applicantCourseID);
-                	
-                	try {
-                		
-                		connectDB();
-                    	String rejectDrop = "UPDATE Applicant_Courses SET courseStatus = 'Active'"
-                    					   + "WHERE applicant_courseID = ?;";
-                    	
-    					pst = con.prepareStatement(rejectDrop);
-    					pst.setInt(1, applicantCourseIDInt);
-    					
-						pst.executeUpdate();
-
-						dtm.setRowCount(0);
-						loadDR();
-						
-						JOptionPane.showMessageDialog(null, "Request rejected.");
-    					
-                	} catch(Exception e1) {
-    					System.out.println(e1.toString());
-                        JOptionPane.showMessageDialog(null, "Please select a request first.");
-                        return;
-                	}
-                	
-                }
-				
+				decideDropRequest(false);
 			}
 		});
 		btnReject.setText("Reject");
@@ -2113,8 +1638,8 @@ public class Admin extends JFrame {
 		textField_1 = new JTextField();
 		textField_1.addKeyListener(new KeyAdapter() {
 			@Override
-			public void keyTyped(KeyEvent e) {
-				filter(textField_1, tableDR);
+			public void keyReleased(KeyEvent e) {
+				Tables.search(tableDR, textField_1.getText());
 			}
 		});
 		textField_1.setFont(new Font("Tahoma", Font.PLAIN, 14));
@@ -2306,62 +1831,7 @@ public class Admin extends JFrame {
 		});
 		btnAddCourse.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				try {
-					
-					String unitsString = (String)cbAddUnits.getSelectedItem();
-					String feesString = tfFees.getText();
-
-					String addProgram = (String)cbAddProgram.getSelectedItem();
-					String courseCode = tfCourseCode.getText();
-					String courseName = tfCourseName.getText();
-					String instructor = tfInstructor.getText();
-					String semester = (String)cbAddSemester.getSelectedItem();
-					String courseYear = (String)cbAddYearlvl.getSelectedItem();
-					String dow = (String)cbAddDOW.getSelectedItem();
-					String time = tfAddTime.getText();
-					String room = tfAddRoom.getText();
-					int units = Integer.parseInt(unitsString);
-					int fees = Integer.parseInt(feesString);
-					
-					connectDB();
-					String addCourse = "INSERT INTO Courses (program, courseCode, courseName, semester, yearlvl, instructor, units, dow, time, room, fees) "
-									 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-					pst = con.prepareStatement(addCourse);
-					
-					pst.setString(1, addProgram);
-					pst.setString(2, courseCode);
-					pst.setString(3, courseName);
-					pst.setString(4, semester);
-					pst.setString(5, courseYear);
-					pst.setString(6, instructor);
-					pst.setInt(7, units);
-					pst.setString(8, dow);
-					pst.setString(9, time);
-					pst.setString(10, room);
-					pst.setInt(11, fees);
-
-					pst.executeUpdate();
-					loadCM();
-					switchPanel(panel_6);
-					
-					cbAddProgram.setSelectedIndex(0);
-					tfCourseCode.setText("");
-					tfCourseName.setText("");
-					tfInstructor.setText("");
-					cbAddSemester.setSelectedIndex(0);
-					cbAddYearlvl.setSelectedIndex(0);
-					cbAddUnits.setSelectedIndex(0);
-					tfFees.setText("");
-					cbAddDOW.setSelectedIndex(0);
-					tfAddTime.setText("");
-					tfAddRoom.setText("");
-					
-					JOptionPane.showMessageDialog(null, "Course ADDED successfully.");
-					
-				} catch (Exception e1) {
-					
-				}
+				addCourse();
 			}
 		});
 		btnAddCourse.setText("Add");
@@ -2435,7 +1905,7 @@ public class Admin extends JFrame {
 		panel_10_1.add(tfFees);
 		
 		cbAddDOW = new JComboBox<Object>();
-		cbAddDOW.setModel(new DefaultComboBoxModel<Object>(new String[] {"", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}));
+		cbAddDOW.setModel(new DefaultComboBoxModel<Object>(new String[] {"", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}));
 		cbAddDOW.setFont(new Font("Tahoma", Font.PLAIN, 14));
 		cbAddDOW.setBounds(315, 345, 200, 30);
 		panel_10_1.add(cbAddDOW);
@@ -2519,51 +1989,8 @@ public class Admin extends JFrame {
 		});
 		btnUpdate2.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-
-				String updatedProgram = (String) cbUpProgram.getSelectedItem();
-		        String updatedCourseCode = tfUpCourseCode.getText();
-		        String updatedCourseName = tfUpCourseName.getText();
-		        String updatedSemester = (String) cbUpSemester.getSelectedItem();
-		        String updatedYearLevel = (String) cbUpYearlvl.getSelectedItem();
-		        String updatedInstructor = tfUpInstructor.getText();
-		        String updatedUnits = (String) cbUpUnits.getSelectedItem();
-		        String updatedDOW = (String) cbUpDOW.getSelectedItem();
-		        String updatedTime = tfUpTime.getText();
-		        String updatedRoom = tfUpRoom.getText();
-		        String selectedCourseID = tfCourseID.getText();
-		        String updatedFees = tfUpFees.getText();
-		        
-		        int units = Integer.parseInt(updatedUnits);
-		        int fees = Integer.parseInt(updatedFees);
-		        int courseID = Integer.parseInt(selectedCourseID);
-
-		        try {
-		            String updateSQL = "UPDATE Courses SET courseCode = ?, courseName = ?, semester = ?, yearlvl = ?, instructor = ?, units = ?, dow = ?, time = ?, room = ?, program = ?, fees = ? WHERE courseID = ?";
-
-		            PreparedStatement stmt = con.prepareStatement(updateSQL);
-		            stmt.setString(1, updatedCourseCode);
-		            stmt.setString(2, updatedCourseName);
-		            stmt.setString(3, updatedSemester);
-		            stmt.setString(4, updatedYearLevel);
-		            stmt.setString(5, updatedInstructor);
-		            stmt.setInt(6, units);
-		            stmt.setString(7, updatedDOW);
-		            stmt.setString(8, updatedTime);
-		            stmt.setString(9, updatedRoom);
-		            stmt.setString(10, updatedProgram);
-		            stmt.setInt(11, fees);  
-		            stmt.setInt(12, courseID);
-
-		            stmt.executeUpdate();
-		            loadCM();
-		            
-                    JOptionPane.showMessageDialog(null, "Course UPDATED succesfully.");
-                    switchPanel(panel_6);
-
-		        } catch (SQLException ex) {
-		            ex.printStackTrace();
-		        }
-		    }
+				updateCourse();
+			}
 		});
 		btnUpdate2.setText("Update");
 		btnUpdate2.setForeground(Color.WHITE);
@@ -2601,7 +2028,7 @@ public class Admin extends JFrame {
 		panel_10_1_1.add(tfUpTime);
 		
 		cbUpDOW = new JComboBox<Object>();
-		cbUpDOW.setModel(new DefaultComboBoxModel<Object>(new String[] {"", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}));
+		cbUpDOW.setModel(new DefaultComboBoxModel<Object>(new String[] {"", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}));
 		cbUpDOW.setFont(new Font("Tahoma", Font.PLAIN, 14));
 		cbUpDOW.setBounds(315, 346, 200, 30);
 		panel_10_1_1.add(cbUpDOW);
@@ -2896,42 +2323,7 @@ public class Admin extends JFrame {
 		});
 		btnEnrolltoCourse.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				DefaultTableModel dtm = (DefaultTableModel)tableISE.getModel();
-				int selectedRows = tableISE.getSelectedRow();
-				
-				int irregCourseID = Integer.parseInt(dtm.getValueAt(selectedRows, 5).toString());
-				
-				try {
-					
-					connectDB();
-					String enrollIrreg = "INSERT INTO Applicant_Courses (applicantID, courseID)\r\n"
-									   + "VALUES (?, ?);";
-					pst = con.prepareStatement(enrollIrreg);
-					
-					pst.setInt(1,irregApplicantIDInt);
-					pst.setInt(2, irregCourseID);
-					
-					pst.executeUpdate();
-					
-                    JOptionPane.showMessageDialog(null, "Course Enrolled succesfully.");
-                    
-                    try {
-		    			String countCourses = "SELECT COUNT(applicant_courseID) AS total_coures "
-    							+ "FROM Applicant_Courses "
-    							+ "WHERE applicantID = "+irregApplicantIDInt+";";
-				        PreparedStatement st = con.prepareStatement(countCourses);
-				        ResultSet rs = st.executeQuery();
-				        if (rs.next()) {
-				            int countIrregCourses = rs.getInt(1);
-				            lblNoOfCoursesValue.setText(String.valueOf(countIrregCourses));
-				        }
-		    		} catch (Exception e2) {
-		    		}
-						
-				}catch(Exception e2) {
-					System.out.println(e2.toString());
-				}
+				enrollInCourse();
 			}
 		});
 		btnEnrolltoCourse.setText("Enroll to Course");
@@ -2974,33 +2366,7 @@ public class Admin extends JFrame {
 		RoundedButton btnFinish = new RoundedButton("Next");
 		btnFinish.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				DefaultTableModel dtm = (DefaultTableModel)tableIS.getModel();
-				
-				try {
-					
-					connectDB();
-					String rejectStud = "UPDATE Applicants SET regStatus = 'Enrolled' WHERE studID = ?;";
-					pst = con.prepareStatement(rejectStud);
-					
-					pst.setString(1, irregStudID);
-					pst.executeUpdate();
-										
-					dtm.setRowCount(0);
-					loadAR(selectedProgram, selectedYrLvl, selectedSemester, selectedType);
-					loadES();
-					
-					JOptionPane.showMessageDialog(null, "Student Enrolled.");
-					
-					switchPanel(panel_9);
-					loadIS();
-
-					
-				} catch(Exception e1) {
-					System.out.println(e1.toString());
-
-				}
-				
+				finishIrregularEnrollment();
 			}
 		});
 		btnFinish.addMouseListener(new MouseAdapter() {

@@ -1,5 +1,8 @@
 
 import java.awt.EventQueue;
+import javax.swing.JTextArea;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -17,8 +20,6 @@ import java.awt.CardLayout;
 import javax.swing.JButton;
 import java.awt.Font;
 import java.awt.event.ActionListener;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.awt.event.ActionEvent;
 import javax.swing.JLabel;
 import javax.swing.JSeparator;
@@ -30,18 +31,10 @@ import javax.swing.DefaultComboBoxModel;
 import javax.swing.JScrollPane;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
-import java.util.Properties;
 import java.util.regex.*;
 import javax.swing.ImageIcon;
 import java.awt.event.MouseAdapter;
@@ -49,17 +42,8 @@ import java.awt.event.MouseEvent;
 import javax.swing.JTable;
 import javax.swing.JRadioButton;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableColumn;
-import javax.swing.table.TableColumnModel;
 
-import jakarta.mail.Authenticator;
-import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
-import jakarta.mail.PasswordAuthentication;
-import jakarta.mail.Session;
-import jakarta.mail.Transport;
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeMessage;
 import javax.swing.ButtonGroup;
 import javax.swing.border.EtchedBorder;
 import javax.swing.ScrollPaneConstants;
@@ -97,7 +81,7 @@ public class StudentRegistration extends JFrame {
 	
 	String firstname, midname, lastname, dob, age, gender, nationality, permadd, curradd, email, phone, program, yearlvl; 
 	String father, mother, parentphone, guardian, relationship;
-	String prevschool, strandcourse, schooladd, schoolemail, telephone, type, block, semester;; 
+	String prevschool, strandcourse, schooladd, schoolemail, telephone, type, block, semester;
 	JLayeredPane layeredPane;
 	JPanel panel_sr1, panel_sr2, panel_sr3, panel_sr4;
 	JTextPane textPaneReview; 
@@ -106,9 +90,7 @@ public class StudentRegistration extends JFrame {
 	JRadioButton rdbtnYes, rdbtnNo;
 	JButton btnPay, btnPrevious_1_1, btnSubmit_1;
 	int initialPayment;
-	String fullname, studentID, studentPass;
-	String emailPattern = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
-	int spaceindex;
+	int totalFees;
 
 	/**
 	 * Launch the application.
@@ -128,9 +110,6 @@ public class StudentRegistration extends JFrame {
 	}
 
 	
-	Connection con;
-	PreparedStatement pst;
-	ResultSet rs;
 	
 	
 	public void switchPanel(JPanel panel) {
@@ -207,206 +186,243 @@ public class StudentRegistration extends JFrame {
 	    }
 	}
 	
-	public void adjustColumnWidths(JTable table) {
-	    TableColumnModel columnModel = table.getColumnModel();
-	    
-	    for (int column = 0; column < table.getColumnCount(); column++) {
-	        int maxWidth = 0;
-	        
-	        for (int row = 0; row < table.getRowCount(); row++) {
-	            Object value = table.getValueAt(row, column);
-	            int width = value != null ? value.toString().length() : 0;
-	            maxWidth = Math.max(maxWidth, width);
-	        }
-	        
-	        TableColumn tableColumn = columnModel.getColumn(column);
-	        tableColumn.setPreferredWidth(maxWidth * 10);
-	    }
+	private void say(String message) {
+		JOptionPane.showMessageDialog(this, message);
 	}
-	
+
+	private void complain(String message) {
+		JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
+	}
+
 	private void calculateAge() {
-	    String dateString = tfDOB.getText();
-	    SimpleDateFormat sdf = new SimpleDateFormat("MM/dd/yyyy");
-	    sdf.setLenient(false); 
-
-	    try {
-	        Date birthDate = sdf.parse(dateString);
-	        
-	        if (birthDate.after(new Date())) {
-	            tfAge.setText(""); 
-	            JOptionPane.showMessageDialog(this, "Please enter a valid date.");
-	            return;
-	        }
-	        if (dateString.length() != 10) {
-	        	return;
-	        } else {
-	        	int age = calculateAgeFromDate(birthDate);
-		        tfAge.setText(String.valueOf(age));
-	        }
-	    } catch (ParseException e) {
-	    	tfAge.setText(""); 
-	    }
+		int age = Checks.age(tfDOB.getText());
+		tfAge.setText(age < 0 ? "" : String.valueOf(age));
 	}
-    
-    private int calculateAgeFromDate(Date birthDate) {
-        Calendar birthCalendar = Calendar.getInstance();
-        birthCalendar.setTime(birthDate);
-        
-        Calendar today = Calendar.getInstance();
-        int age = today.get(Calendar.YEAR) - birthCalendar.get(Calendar.YEAR);
 
-        if (today.get(Calendar.MONTH) < birthCalendar.get(Calendar.MONTH) ||
-            (today.get(Calendar.MONTH) == birthCalendar.get(Calendar.MONTH) && 
-             today.get(Calendar.DAY_OF_MONTH) < birthCalendar.get(Calendar.DAY_OF_MONTH))) {
-            age--;
-        }
+	/** Page 1: personal information. */
+	private void finishPersonalInfo() {
+		firstname = tfFirstName.getText().trim();
+		midname = tfMiddleName.getText().trim();
+		lastname = tfLastName.getText().trim();
+		dob = tfDOB.getText().trim();
+		gender = (String) comboBoxGender.getSelectedItem();
+		nationality = tfNationality.getText().trim();
+		permadd = tfPAbrgy.getText().trim();
+		curradd = tfCAbrgy.getText().trim();
+		email = tfEmail.getText().trim();
+		phone = tfPhone.getText().trim();
 
-        return age;
-    }
-	
-	public void connectDB() { 
+		if (Checks.anyBlank(firstname, lastname, dob, gender, nationality, permadd, curradd, email, phone)) {
+			complain("Please input all text fields. Only the middle name may be empty.");
+			return;
+		}
+		if (Checks.age(dob) < 0) {
+			complain("Date of Birth must be a real date in MM/dd/yyyy format.");
+			tfDOB.requestFocus();
+			return;
+		}
+		if (!Checks.isEmail(email)) {
+			complain("Invalid email address");
+			tfEmail.requestFocus();
+			return;
+		}
+		age = String.valueOf(Checks.age(dob));
+		switchPanel(panel_sr2);
+	}
+
+	/** Page 2: guardian, previous school and program. */
+	private void finishSchoolInfo() {
+		father = tfFather.getText().trim();
+		mother = tfMother.getText().trim();
+		guardian = tfGuardian.getText().trim();
+		relationship = tfRelationship.getText().trim();
+		parentphone = tfparentPhone.getText().trim();
+		prevschool = tfSchoolName.getText().trim();
+		strandcourse = tfStrandCourse.getText().trim();
+		schooladd = tfSchoolAddress.getText().trim();
+		schoolemail = tfSchoolEmail.getText().trim();
+		telephone = tfSchoolTp.getText().trim();
+		program = (String) comboBoxProgram.getSelectedItem();
+		yearlvl = (String) comboBoxYearlvl.getSelectedItem();
+		type = (String) comboBoxType.getSelectedItem();
+		semester = (String) comboBoxSemester.getSelectedItem();
+		block = (String) comboBoxBlock.getSelectedItem();
+
+		if (father.isEmpty() && mother.isEmpty() && guardian.isEmpty()) {
+			complain("Please give the name of a parent or guardian.");
+			return;
+		}
+		if (!guardian.isEmpty() && relationship.isEmpty()) {
+			complain("Please give the guardian's relationship to the student.");
+			return;
+		}
+		if (parentphone.isEmpty()) {
+			complain("Guardian/Parent's Contact Information is required.");
+			return;
+		}
+		if (Checks.anyBlank(prevschool, strandcourse, schooladd, schoolemail, telephone, program, yearlvl, type, semester, block)) {
+			complain("Please input all text fields.");
+			return;
+		}
+		if (!Checks.isEmail(schoolemail)) {
+			complain("Invalid email address");
+			tfSchoolEmail.requestFocus();
+			return;
+		}
+		father = orNotGiven(father);
+		mother = orNotGiven(mother);
+		guardian = orNotGiven(guardian);
+		relationship = orNotGiven(relationship);
+
+		textPaneReview.setText(ApplicantSummary.toHtml(details(), 18));
+		textPaneReview.setCaretPosition(0);
+		switchPanel(panel_sr3);
+		say("\n  Please review all the details you have entered before proceeding.  \n\n");
+	}
+
+	private static String orNotGiven(String text) {
+		return text.isEmpty() ? "N/A" : text;
+	}
+
+	/** Everything the applicant typed, under the matching column names of the Applicants table. */
+	private Map<String, String> details() {
+		Map<String, String> details = new LinkedHashMap<>();
+		details.put("fname", firstname);
+		details.put("mname", midname);
+		details.put("lname", lastname);
+		details.put("dob", dob);
+		details.put("age", age);
+		details.put("gender", gender);
+		details.put("nationality", nationality);
+		details.put("permadd", permadd);
+		details.put("curradd", curradd);
+		details.put("email", email);
+		details.put("phone", phone);
+		details.put("father", father);
+		details.put("mother", mother);
+		details.put("guardian", guardian);
+		details.put("relationship", relationship);
+		details.put("parphone", parentphone);
+		details.put("prevschool", prevschool);
+		details.put("strand_prog", strandcourse);
+		details.put("schadd", schooladd);
+		details.put("schemail", schoolemail);
+		details.put("schphone", telephone);
+		details.put("type", type);
+		details.put("yearlvl", yearlvl);
+		details.put("program", program);
+		details.put("block", block);
+		details.put("semester", semester);
+		return details;
+	}
+
+	/** Shows this semester's courses and the total. Irregular students get their courses from the admin later. */
+	private void loadFees() throws SQLException {
+		((DefaultTableModel) tableFees.getModel()).setRowCount(0);
+		totalFees = Fees.MISCELLANEOUS;
+		if (type.equals("Regular")) {
+			Tables.fill(tableFees, "SELECT courseCode, courseName, units, fees FROM Courses "
+					+ "WHERE program = ? AND yearlvl = ? AND semester = ? ORDER BY courseID",
+					List.of(program, Names.shortYear(yearlvl), semester), "courseCode", "courseName", "units", "fees");
+			for (int row = 0; row < tableFees.getRowCount(); row++) {
+				totalFees += Integer.parseInt(tableFees.getValueAt(row, 3).toString());
+			}
+		}
+		DefaultTableModel total = (DefaultTableModel) tableTotalFees.getModel();
+		total.setRowCount(0);
+		total.addRow(new Object[] { totalFees });
+		tableTotalFees.setRowHeight(43);
+	}
+
+	private void confirmInitialPayment() {
+		int amount = Checks.amount(tfInPayment.getText());
+		if (amount < Fees.MIN_INITIAL_PAYMENT) {
+			say("\n  The minimum initial payment is Php 1,000.  \n\n");
+			return;
+		}
+		if (type.equals("Regular") && amount > totalFees) {
+			say("\n  Your total fees are only Php " + totalFees + ".  \n\n");
+			return;
+		}
+		if (JOptionPane.showConfirmDialog(this, "\n    Confirm Payment? \n\n", "", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+			tfInPayment.setEditable(false);
+			btnPay.setEnabled(false);
+			rdbtnYes.setEnabled(false);
+			rdbtnNo.setEnabled(false);
+			btnSubmit_1.setEnabled(true);
+		}
+	}
+
+	/** Saves the application, assigns a regular student's courses and gives the student their login. */
+	private void submit() {
+		int payment = Checks.amount(tfInPayment.getText());
+		if (payment < 0) {
+			say("Please check the payment amount.");
+			return;
+		}
+		btnSubmit_1.setEnabled(false); // no second application from a double click
+		String password = Passwords.randomPassword();
+		String studentID;
 		try {
-
-			Class.forName("org.postgresql.Driver");
-			con = DriverManager.getConnection("jdbc:postgresql://localhost:5432/FinalProjectOOP","postgres", "REMOVED-FROM-HISTORY");
-			
-		} catch (SQLException sqle) {
-	
-		} catch (ClassNotFoundException cnfe) {
-			
+			studentID = save(payment, Passwords.hash(password.toCharArray()));
+		} catch (SQLException e) {
+			btnSubmit_1.setEnabled(true);
+			Database.showError(this, e);
+			return;
 		}
-	}
-	
-	public void loadFees(String program, String yearlvl, String semester, String type) {
-				
-		DefaultTableModel dtm = (DefaultTableModel)tableFees.getModel(); 
-		
-		if(type.equals("Regular")) {
-			
+
+		String login = "STUDENT ID: " + studentID + "\nPASSWORD: " + password;
+		boolean emailed = false;
+		if (Mailer.isConfigured()) {
+			setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 			try {
-				
-				spaceindex = program.indexOf(' ');
-				
-				connectDB();
-				String loadFees = "SELECT courseCode, courseName, units, fees "
-								+ "FROM Courses "
-								+ "WHERE program = '"+program+"' AND yearlvl = '"+yearlvl.substring(0, spaceindex)+"' AND semester = '"+semester+"'"
-								+ "ORDER BY courseID;";
-				
-				Statement st = con.createStatement();
-				rs = st.executeQuery(loadFees);
-			
-				ResultSetMetaData rsmd = rs.getMetaData();
-				int j = rsmd.getColumnCount();
-				
-				dtm.setRowCount(0);
-				
-				while (rs.next()) {
-					Object[] row = new Object[4];
-					for(int i = 1; i<=j; i++) {
-						row[0] = rs.getString("courseCode");
-						row[1] = rs.getString("courseName");
-						row[2] = rs.getString("units");
-						row[3] = rs.getString("fees");
-						
-					} 
-					dtm.addRow(row);
-					tableFees.setRowHeight(43);
-				}
-				
-			} catch (SQLException e) {
-				e.printStackTrace();
+				Mailer.send(email, "STUDENT CREDENTIALS", "Greetings " + Names.firstLast(firstname, midname, lastname)
+						+ "!\n\nYou may now use these credentials to login your account:\n" + login
+						+ "\n\n\nWishing you a bright future,\nFrances University");
+				emailed = true;
+			} catch (MessagingException e) {
+				System.err.println("Email not sent: " + e.getMessage());
 			}
-			
-		} else {
-			
+			setCursor(Cursor.getDefaultCursor());
 		}
-		
+		if (emailed) {
+			say("\n  Your application was submitted. \n\n  Please refer to the email we sent you for your credentials.  \n  Thank You!  \n\n");
+		} else {
+			// The password is not stored anywhere readable, so this is the only chance to note it down.
+			JTextArea text = new JTextArea("Your application was submitted.\nPlease write down your login now, it is only shown once:\n\n" + login);
+			text.setEditable(false);
+			JOptionPane.showMessageDialog(this, text, "Submitted", JOptionPane.INFORMATION_MESSAGE);
+		}
+		dispose();
+		LoginPage.main(null);
 	}
-	
-	public void loadTotalFees(String program, String yearlvl, String semester, String type) {
-		
-		DefaultTableModel dtm = (DefaultTableModel)tableTotalFees.getModel(); 
-		
-		if(type.equals("Regular")) {
-			
-			try {
-				
-				connectDB();
-				String loadFees = "SELECT (SUM(fees) + 2000) AS totalfees "
-								+ "FROM Courses "
-								+ "WHERE program = '"+program+"' AND yearlvl = '"+yearlvl.substring(0, spaceindex)+"' AND semester = '"+semester+"';";
-				
-				Statement st = con.createStatement();
-				rs = st.executeQuery(loadFees);
-			
-				ResultSetMetaData rsmd = rs.getMetaData();
-				int j = rsmd.getColumnCount();
-				
-				dtm.setRowCount(0);
-				
-				while (rs.next()) {
-					Object[] row = new Object[1];
-					for(int i = 1; i<=j; i++) {
-						row[0] = rs.getString("totalfees");
-						
-					} 
-					dtm.addRow(row);
-					tableTotalFees.setRowHeight(43);
-				}
-				
-			} catch (SQLException e) {
-				e.printStackTrace();
+
+	/** Saves the applicant and their courses together, and returns the new student ID. */
+	private String save(int payment, String passwordHash) throws SQLException {
+		Map<String, String> details = details();
+		List<Object> params = new ArrayList<>(details.values());
+		params.add(payment);
+		params.add(passwordHash);
+		String sql = "INSERT INTO Applicants (" + String.join(", ", details.keySet())
+				+ ", inpayment, studPass, finalpayment, regStatus) VALUES ("
+				+ "?, ".repeat(params.size()) + "0, 'Pending') RETURNING applicantID, studID";
+
+		return Database.inTransaction(con -> {
+			int[] applicantID = new int[1];
+			String studentID = Database.query(con, sql, rs -> {
+				rs.next();
+				applicantID[0] = rs.getInt("applicantID");
+				return rs.getString("studID");
+			}, params.toArray());
+			if (type.equals("Regular")) {
+				Database.update(con, "INSERT INTO Applicant_Courses (applicantID, courseID) SELECT ?, courseID FROM Courses "
+						+ "WHERE program = ? AND yearlvl = ? AND semester = ?",
+						applicantID[0], program, Names.shortYear(yearlvl), semester);
 			}
-			
-		} else {
-			Object[] row = new Object[1];
-			row[0] = "2000";
-			dtm.addRow(row);
-			tableTotalFees.setRowHeight(43);
-		}
-		
+			return studentID;
+		});
 	}
-	
-	public void sendEmail(String subject, String body) {
-		
-		String host = "smtp.gmail.com";
-        final String username = "school@example.com";
-        final String password = "REMOVED-FROM-HISTORY"; 
-        
-        String recipient = "me@example.com";
 
-
-        // Set up properties for SMTP
-        Properties props = new Properties();
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.host", host);
-        props.put("mail.smtp.port", "587");
-
-        // Create the session
-        try {
-            Session session = Session.getInstance(props, new Authenticator() {
-                @Override
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(username, password);
-                }
-            });
-
-            // Create the message
-            Message message = new MimeMessage(session);
-            message.setFrom(new InternetAddress(username));
-            message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient));
-            message.setSubject(subject);
-            message.setText(body);
-
-            // Send the message
-            Transport.send(message);
-        } catch (MessagingException e) {
-            e.printStackTrace();
-        }
-    }
-	
 	//MAIN FRAME
 	public StudentRegistration() {
 		
@@ -447,47 +463,7 @@ public class StudentRegistration extends JFrame {
 		});
 		btnNext.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				firstname = tfFirstName.getText();
-				midname = tfMiddleName.getText();
-				lastname = tfLastName.getText();
-				dob = tfDOB.getText();
-				age = tfAge.getText();
-				gender = (String)comboBoxGender.getSelectedItem();
-				nationality = tfNationality.getText();
-				permadd = tfPAbrgy.getText();
-				curradd = tfCAbrgy.getText();
-				email = tfEmail.getText();
-				phone = tfPhone.getText();
-				
-				
-				if(firstname.isEmpty() || midname.isEmpty() || lastname.isEmpty() || dob.isEmpty() || age.isEmpty() || gender.isEmpty() || nationality.isEmpty() || 
-				   permadd.isEmpty() || curradd.isEmpty() || email.isEmpty() || phone.isEmpty()) {
-							
-					JOptionPane.showMessageDialog (null, "Please input all text fields.", "Error", JOptionPane.ERROR_MESSAGE);
-					return;
-				}
-				
-				SimpleDateFormat Dates = new SimpleDateFormat ("MM/dd/yyyy");
-				Dates.setLenient(false);
-				try {
-					Dates.parse(dob);
-				} catch (ParseException e1) {
-					e1.printStackTrace();
-					JOptionPane.showMessageDialog (null, "Date of Birth must follow [MM/dd/yyyy] format.", "Error", JOptionPane.ERROR_MESSAGE);
-					tfDOB.requestFocus();
-					return;
-				}
-				
-				Pattern pattern = Pattern.compile(emailPattern);
-                Matcher matcher = pattern.matcher(email);
-                if (!matcher.matches()) {
-					JOptionPane.showMessageDialog (null, "Invalid email address", "Error", JOptionPane.ERROR_MESSAGE);
-					tfEmail.requestFocus();
-                    return;
-                }
-                
-				switchPanel(panel_sr2);
+				finishPersonalInfo();
 			}
 		});
 		btnNext.setBackground(new Color(91, 44, 0));
@@ -779,107 +755,7 @@ public class StudentRegistration extends JFrame {
 		});
 		btnNext_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				father = tfFather.getText();
-				mother = tfMother.getText();
-				guardian = tfGuardian.getText();
-				relationship = tfRelationship.getText();
-				parentphone = tfparentPhone.getText();
-				
-				prevschool = tfSchoolName.getText();
-				strandcourse = tfStrandCourse.getText();
-				schooladd = tfSchoolAddress.getText();
-				schoolemail = tfSchoolEmail.getText();
-				telephone = tfSchoolTp.getText();
-				
-				program = (String)comboBoxProgram.getSelectedItem();
-				yearlvl = (String)comboBoxYearlvl.getSelectedItem();
-				type = (String)comboBoxType.getSelectedItem();
-				semester = (String)comboBoxSemester.getSelectedItem();
-				block = (String)comboBoxBlock.getSelectedItem();
-
-				
-				if(father.isEmpty()) {
-					father = "N/A";
-				}
-				if(mother.isEmpty()) {
-					mother = "N/A";
-				}
-				if(parentphone.isEmpty()) {
-					parentphone = "N/A";
-				}
-				if(guardian.isEmpty()) {
-					guardian = "N/A";
-				}
-				if(relationship.isEmpty()) {
-					relationship = "N/A";
-				}
-				
-				if(guardian.isEmpty() || relationship.isEmpty()) {
-					
-					JOptionPane.showMessageDialog (null, "Guardian and Relationship to Student is required.", "Error", JOptionPane.ERROR_MESSAGE);
-					return;
-				}
-				
-				if(parentphone.isEmpty()) {
-					
-					JOptionPane.showMessageDialog (null, "Guardian/Parent's Contact Information is required.", "Error", JOptionPane.ERROR_MESSAGE);
-					return;
-				}
-				
-				if(prevschool.isEmpty() || strandcourse.isEmpty() || schooladd.isEmpty() || schoolemail.isEmpty() || telephone.isEmpty() ||
-				   program.isEmpty() || yearlvl.isEmpty() || type.isEmpty() || semester.isEmpty() || block.isEmpty()){
-					
-					JOptionPane.showMessageDialog (null, "Please input all text fields.", "Error", JOptionPane.ERROR_MESSAGE);
-					return;
-				}
-				
-				Pattern pattern = Pattern.compile(emailPattern);
-                Matcher matcher = pattern.matcher(schoolemail);
-                if (!matcher.matches()) {
-					JOptionPane.showMessageDialog (null, "Invalid email address", "Error", JOptionPane.ERROR_MESSAGE);
-					tfSchoolEmail.requestFocus();
-                    return;
-                }
-				
-				textPaneReview.setText("<html><head><style> body { font-size: 18px; }</style></head><body>"
-								    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;PERSONAL INFORMATION</b><br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Name:</b> " + lastname + ", " + firstname + " " + midname.substring(0, 1) + ".<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Date of Birth:</b> " + dob + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Age:</b> " + age + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Gender:</b> " + gender + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Nationality:</b> " + nationality + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Permanent Address:</b> " + permadd + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Current Address:</b> " + curradd + "<br><br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contact Information:</b> <br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Email: </b>" + email + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Phone Number: </b>" + phone + "<br>"
-								    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;GUARDIAN/PARENT INFORMATION</b><br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Father:</b> " + father + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Mother:</b> " + mother + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Guardian:</b> " + guardian + "  <b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Relationship to Student:</b> " + relationship + "<br><br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contact Information:</b> <br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Phone Number: </b>" + parentphone + "<br>"
-								    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;PREVIOUS SCHOOL INFORMATION</b><br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;School Name:</b> " + prevschool + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Academic Strand/Program Taken:</b> " + strandcourse + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;School Address:</b> " + schooladd + "<br><br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contact Information:</b> <br><b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;School Email:</b> " + schoolemail + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Telephone Number:</b> " + telephone + "<br>"
-								    + "<p>-------------------------------------------------------------------------------------------------------</p>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;REGISTRATION INFORMATION</b><br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Program:</b> " + program + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Year Level:</b> " + yearlvl + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Semester:</b> " + semester + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Student Type:</b> " + type + "<br>"
-								    + "<b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Block:</b> " + block + "<br>"
-								    + "<p>-------------------------------------------------------------------------------------------------------</p><br>"
-								    + "</body></html>");
-				textPaneReview.setCaretPosition(0);
-
-				switchPanel(panel_sr3);
-				JOptionPane.showMessageDialog (null, "\n  Please review all the details you have entered before proceeding.  \n\n");
+				finishSchoolInfo();
 			}
 		});
 		btnNext_1.setForeground(Color.WHITE);
@@ -1352,11 +1228,12 @@ public class StudentRegistration extends JFrame {
 				int nextToFees = JOptionPane.showConfirmDialog(null, "\n  Your data will be submitted to the Administrator.  \n\n  Are you sure you want to proceed?  \n\n  "
 																   + "If YES, you will proceed to the Assessment of Fees.      \n\n", "", JOptionPane.YES_NO_OPTION);
 				if(nextToFees == JOptionPane.YES_OPTION) {
-					loadFees(program, yearlvl, semester, type);
-					adjustColumnWidths(tableFees);
-					
-					loadTotalFees(program, yearlvl, semester, type);
-					adjustColumnWidths(tableTotalFees);
+					try {
+						loadFees();
+					} catch (SQLException e1) {
+						Database.showError(StudentRegistration.this, e1);
+						return;
+					}
 					
 					btnPrevious_1_1.setVisible(false);
 					lblbtnBack.setVisible(false);
@@ -1366,7 +1243,7 @@ public class StudentRegistration extends JFrame {
 					lblAOFYearlvl.setText(yearlvl);
 					lblAOFSemester.setText(semester);
 					
-					if(type == "Regular") {
+					if(type.equals("Regular")) {
 						JOptionPane.showMessageDialog(null, "\n  Here are your fees for this semester.  \n\n");
 					}else {
 						JOptionPane.showMessageDialog(null, "\n  Irregular Students are yet to be enrolled  \n  in courses, but may provide initial payment.  \n\n");
@@ -1459,99 +1336,7 @@ public class StudentRegistration extends JFrame {
 		});
 		btnSubmit_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				try {
-					initialPayment = Integer.parseInt(tfInPayment.getText());
-					
-					connectDB();
-					String addApplicant = "INSERT INTO Applicants (fname, mname, lname, dob, age, gender, nationality, permadd, curradd, email, phone, father, mother, guardian, relationship, parphone, "
-										+ "                        prevschool, strand_prog, schAdd, schEmail, schphone, type, yearlvl, program, block, semester, inpayment, finalpayment, regStatus) "
-										+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'Pending');";
-					
-					pst = con.prepareStatement(addApplicant);
-					
-					pst.setString(1, firstname);
-					pst.setString(2, midname);
-					pst.setString(3, lastname);
-					pst.setString(4, dob);
-					pst.setString(5, age);
-					pst.setString(6, gender);
-					pst.setString(7, nationality);
-					pst.setString(8, permadd);
-					pst.setString(9, curradd);
-					pst.setString(10, email);
-					pst.setString(11, phone);
-					
-					pst.setString(12, father);
-					pst.setString(13, mother);
-					pst.setString(14, guardian);
-					pst.setString(15, relationship);
-					pst.setString(16, parentphone);
-					
-					pst.setString(17, prevschool);
-					pst.setString(18, strandcourse);
-					pst.setString(19, schooladd);
-					pst.setString(20, schoolemail);
-					pst.setString(21, telephone);
-					
-					pst.setString(22, type);
-					pst.setString(23, yearlvl);
-					pst.setString(24, program);
-					pst.setString(25, block);
-					pst.setString(26, semester);
-					
-					pst.setInt(27, initialPayment);
-
-					pst.executeUpdate();
-							
-					if(type.equals("Regular")){
-						
-						String assignCourses = "INSERT INTO Applicant_Courses (applicantID, courseID) "
-											 + "SELECT (SELECT MAX(applicantID) FROM Applicants), courseID "
-											 + "FROM Courses "
-											 + "WHERE program = (SELECT program FROM Applicants WHERE applicantID = (SELECT MAX(applicantID) FROM Applicants)) AND yearlvl LIKE '"+yearlvl.substring(0, spaceindex)+"%' "
-											 + "AND semester = '"+semester+"'";
-						
-						pst = con.prepareStatement(assignCourses);
-						pst.executeUpdate();
-						
-						btnSubmit_1.setEnabled(false);
-						JOptionPane.showMessageDialog(null, "\n  Payment Successful! Please wait for a while.  "
-														  + "\n    You will recieve an email shortly.  \n\n", "Submitted", JOptionPane.INFORMATION_MESSAGE);
-					} else {
-						btnSubmit_1.setEnabled(false);
-						JOptionPane.showMessageDialog(null, "\n  Payment Successful! Please wait for a while.  "
-								  						  + "\n    You will recieve an email shortly.  \n\n", "Submitted", JOptionPane.INFORMATION_MESSAGE);
-					}
-					
-					String getIDPass = "SELECT CONCAT(fname, ' ', LEFT(mname, 1), '. ', lname ) AS fullname, studID, studPass "
- 									 + "FROM Applicants "
-									 + "WHERE applicantID = (SELECT MAX(applicantID) FROM Applicants);";
-					Statement st = con.createStatement();
-					try (ResultSet rs = st.executeQuery(getIDPass)) {
-	               
-	                    if (rs.next()) {
-	                    	fullname = rs.getString("fullname");
-	                    	studentID = rs.getString("studID");
-	    					studentPass = rs.getString("studPass");
-	                    } else {
-	                        System.out.println("No applicant found with ID");
-	                    }
-	                }
-					
-					String credentials = "Greetings " + fullname + "!\n\nYou may now use these credentials to login your account:" + "\nSTUDENT ID: " + studentID + "\nPASSWORD: " + studentPass + "\n\n\nWishing you a bright future,"
-									   + "\nFrances University";
-					sendEmail("STUDENT CREDENTIALS", credentials);
-					
-					JOptionPane.showMessageDialog(null, "\n  You can now log in to your account. \n\n  Please refer to the email we sent you for your credentials.  \n  Thank You!  \n\n");
-					
-					dispose();
-					LoginPage.main(null);
-					
-				} catch (Exception e1) {
-					
-					System.out.println(e1.toString());
-				}
+				submit();
 			}
 		});
 		btnSubmit_1.setForeground(Color.WHITE);
@@ -1737,31 +1522,7 @@ public class StudentRegistration extends JFrame {
 		});
 		btnPay.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				initialPayment = Integer.parseInt(tfInPayment.getText());
-				
-				if(rdbtnYes.isSelected()) {
-					if(initialPayment == 0) {
-						JOptionPane.showMessageDialog(null, "\n  Please provide the amount you want to pay.  \n\n");
-						return;
-						
-					}if(initialPayment < 1000) {
-					JOptionPane.showMessageDialog(null, "\n  The minimum initial payment is Php 1,000.  \n\n");
-					return;
-					
-					}
-				}
-				
-				int confirmPayment = JOptionPane.showConfirmDialog(null, "\n    Confirm Payment? \n\n", "", JOptionPane.YES_NO_OPTION);
-				
-				if(confirmPayment == JOptionPane.YES_OPTION) {
-					tfInPayment.setEditable(false);
-					rdbtnYes.setEnabled(false);
-					rdbtnNo.setEnabled(false);
-					btnSubmit_1.setEnabled(true);
-				}else {
-					return;
-				}
+				confirmInitialPayment();
 			}
 		});
 		btnPay.setEnabled(false);

@@ -11,27 +11,14 @@ import javax.swing.JOptionPane;
 import java.awt.Font;
 import javax.swing.SwingConstants;
 
-import jakarta.mail.Authenticator;
-import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
-import jakarta.mail.PasswordAuthentication;
-import jakarta.mail.Session;
-import jakarta.mail.Transport;
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeMessage;
 
 import javax.swing.JTextField;
 import javax.swing.JPasswordField;
 import javax.swing.JButton;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Arrays;
-import java.util.Properties;
 import java.awt.event.ActionListener;
 import java.awt.event.ActionEvent;
 import javax.swing.ImageIcon;
@@ -41,7 +28,6 @@ import java.awt.event.KeyEvent;
 import javax.swing.JLayeredPane;
 import java.awt.CardLayout;
 import javax.swing.JSeparator;
-import java.util.Random;
 
 
 public class LoginPage {
@@ -54,7 +40,11 @@ public class LoginPage {
 	JButton btnSignIn;
 	JPanel panel_3, panel_4, panel_4_1;
 	JLayeredPane layeredPane;
-	String studentID, studentPass, uniqueCode;
+
+	// Password recovery: the emailed code, who it is for, and when it stops working
+	private String studentID, uniqueCode;
+	private long codeExpires;
+	private int codeTriesLeft;
 	
 
 	/**
@@ -66,6 +56,7 @@ public class LoginPage {
 				try {
 					LoginPage window = new LoginPage();
 					window.frameLogin.setVisible(true);
+					AdminAccounts.setUpFirstAdmin(window.frameLogin);
 				} catch (Exception e) {
 					e.printStackTrace();
 				}
@@ -73,9 +64,6 @@ public class LoginPage {
 		});
 	}
 
-	Connection con;
-	PreparedStatement pst;
-	ResultSet rs;
 	
 	public void switchPanel(JPanel panel) {
 		layeredPane.removeAll();
@@ -84,64 +72,128 @@ public class LoginPage {
 		layeredPane.revalidate();
 	}
 	
-	public void sendEmail(String subject, String body) {
-		
-		String host = "smtp.gmail.com";
-        final String username = "school@example.com";
-        final String password = "REMOVED-FROM-HISTORY"; 
-        
-        String recipient = "me@example.com";
+	private void say(String message) {
+		JOptionPane.showMessageDialog(frameLogin, message);
+	}
 
+	private void signIn() {
+		String username = tfUname.getText().trim();
+		char[] password = pfPassword.getPassword();
 
-        // Set up properties for SMTP
-        Properties props = new Properties();
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.host", host);
-        props.put("mail.smtp.port", "587");
-
-        // Create the session
-        try {
-            Session session = Session.getInstance(props, new Authenticator() {
-                @Override
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(username, password);
-                }
-            });
-
-            // Create the message
-            Message message = new MimeMessage(session);
-            message.setFrom(new InternetAddress(username));
-            message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient));
-            message.setSubject(subject);
-            message.setText(body);
-
-            // Send the message
-            Transport.send(message);
-        } catch (MessagingException e) {
-            e.printStackTrace();
-        }
-    }
-	
-	public static String generateRandomCode() {
-        Random random = new Random();
-        int code = 10000 + random.nextInt(90000);  
-        return String.valueOf(code);  
-    }
-	
-	public void connectDB() { 
+		if (username.isEmpty() || password.length == 0) {
+			say("Username and Password are required");
+			tfUname.requestFocus();
+			return;
+		}
 		try {
-
-			Class.forName("org.postgresql.Driver");
-			con = DriverManager.getConnection("jdbc:postgresql://localhost:5432/FinalProjectOOP","postgres", "REMOVED-FROM-HISTORY");
-			
-		} catch (SQLException sqle) {
-	
-		} catch (ClassNotFoundException cnfe) {
-			
+			if (AdminAccounts.isValid(username, password)) {
+				say("Login Successful");
+				Admin.main(null);
+				frameLogin.dispose();
+				return;
+			}
+			Student student = findStudent(username, password);
+			if (student == null) {
+				say("Invalid username or password");
+				tfUname.setText("");
+				pfPassword.setText("");
+				tfUname.requestFocus();
+				return;
+			}
+			say("Login Successful");
+			student.setVisible(true);
+			frameLogin.dispose();
+		} catch (SQLException e) {
+			Database.showError(frameLogin, e);
 		}
 	}
-	
+
+	/** Returns the student's dashboard, or null if the ID or password is wrong. */
+	private Student findStudent(String username, char[] password) throws SQLException {
+		return Database.query("SELECT * FROM Applicants WHERE studID = ?", rs -> {
+			if (!rs.next() || !Passwords.matches(password, rs.getString("studPass"))) {
+				return null;
+			}
+			if (Passwords.isPlainText(rs.getString("studPass"))) {
+				savePassword(username, password); // from the original app: replace it with a hash
+			}
+			return new Student(
+					Names.lastFirst(rs.getString("lname"), rs.getString("fname"), rs.getString("mname")),
+					rs.getString("studID"), rs.getString("block"), rs.getString("type"), rs.getString("semester"),
+					Names.programYear(rs.getString("program"), rs.getString("yearlvl")),
+					rs.getString("program"), rs.getString("regStatus"));
+		}, username);
+	}
+
+	private static void savePassword(String studentID, char[] password) throws SQLException {
+		Database.update("UPDATE Applicants SET studPass = ? WHERE studID = ?", Passwords.hash(password), studentID);
+	}
+
+	private void sendCode() {
+		String username = tfFPUsername.getText().trim();
+		if (username.isEmpty()) {
+			say("Please enter your username/student ID");
+			return;
+		}
+		if (!Mailer.isConfigured()) {
+			say("Password recovery needs email, which is not set up. Please contact the registrar.");
+			return;
+		}
+		try {
+			String email = Database.query("SELECT email FROM Applicants WHERE studID = ?", rs -> rs.next() ? rs.getString(1) : null, username);
+			if (email == null) {
+				say("This username does not exist");
+				tfFPUsername.setText("");
+				tfFPUsername.requestFocus();
+				return;
+			}
+			String code = Passwords.randomCode();
+			Mailer.send(email, "Your Unique 5-digit code", "Here is your unique 5-digit code: " + code + ". It works for 10 minutes.\n\n"
+					+ "If you did not ask to reset your password, you can ignore this email.\n\n"
+					+ "Best regards,\n"
+					+ "Frances University");
+			studentID = username;
+			uniqueCode = code;
+			codeExpires = System.currentTimeMillis() + 10 * 60 * 1000;
+			codeTriesLeft = 5;
+			tfFPUsername.setText("");
+			tfVerificationCode.setText("");
+			say("Please check your email for your unique 5-digit code.");
+			switchPanel(panel_4_1);
+		} catch (SQLException e) {
+			Database.showError(frameLogin, e);
+		} catch (MessagingException e) {
+			say("The email could not be sent. Please try again later.");
+			System.err.println(e.getMessage());
+		}
+	}
+
+	private void confirmCode() {
+		if (uniqueCode == null || System.currentTimeMillis() > codeExpires || codeTriesLeft <= 0) {
+			uniqueCode = null;
+			say("This code no longer works. Please ask for a new one.");
+			switchPanel(panel_4);
+			return;
+		}
+		if (!tfVerificationCode.getText().trim().equals(uniqueCode)) {
+			codeTriesLeft--;
+			say("That code is not correct. Please try again.");
+			return;
+		}
+		char[] password = PasswordDialog.ask(frameLogin, "New password", "Your code is correct. Choose a new password.");
+		if (password == null) {
+			return;
+		}
+		try {
+			savePassword(studentID, password);
+			uniqueCode = null;
+			say("Your password was changed. You can now sign in.");
+			switchPanel(panel_3);
+		} catch (SQLException e) {
+			Database.showError(frameLogin, e);
+		}
+	}
+
 	/**
 	 * Create the application.
 	 */
@@ -214,74 +266,8 @@ public class LoginPage {
 		btnSignIn.setBounds(160, 270, 89, 27);
 		panel_3.add(btnSignIn);
 		btnSignIn.addActionListener(new ActionListener() {
-		    public void actionPerformed(ActionEvent e) {
-		        String username = tfUname.getText();
-		        char[] password = pfPassword.getPassword();
-
-		        if (username.isEmpty() || password.length == 0) {
-		            JOptionPane.showMessageDialog(null, "Username and Password are required", "Error", JOptionPane.INFORMATION_MESSAGE);
-		            tfUname.requestFocus();
-		            return;
-		        }
-
-		        if (username.equals("admin") && Arrays.equals(password, "admin123".toCharArray())) {
-		            tfUname.setText("");
-		            pfPassword.setText("");
-		            JOptionPane.showMessageDialog(null, "Login Successful", "Success", JOptionPane.INFORMATION_MESSAGE);
-		            
-		            Admin.main(null);
-		            frameLogin.dispose();
-		        } 
-		        else {
-		            try {
-		            	
-		                connectDB();
-		                String getCredentials = "SELECT * FROM Applicants WHERE studID = ? AND studPass = ?";
-		                pst = con.prepareStatement(getCredentials);
-
-		                pst.setString(1, username);
-		                pst.setString(2, new String(password));
-		                
-		                rs = pst.executeQuery();
-
-		                if (rs.next()) {
-		                    String studentID = rs.getString("studID");
-		                    String firstname = rs.getString("fname");
-		                    String middlename = rs.getString("mname");
-		                    String lastname = rs.getString("lname");
-		                    String fullname = lastname + ", " + firstname + " " + middlename.substring(0,1) + ".";
-		                    String block = rs.getString("block");
-		                    String type = rs.getString("type");
-		                    String program = rs.getString("program");
-		                    String yearlvl = rs.getString("yearlvl");
-		                    String programYear = String.valueOf(program.charAt(0)) + program.charAt(program.indexOf(" ") + 4) + " " 
-		                    								  + program.substring(program.indexOf("Science") + "Science".length()).trim() + " - "
-		                    								  + yearlvl.substring(0,8);
-		                   String semester = rs.getString("semester");
-		                   String regStatus = rs.getString("regStatus");
-		                   
-						
-		                    tfUname.setText("");
-		                    pfPassword.setText("");
-		                    JOptionPane.showMessageDialog(null, "Login Successful", "Success", JOptionPane.INFORMATION_MESSAGE);
-
-		                    Student studentInterface = new Student(fullname, studentID, block, type, semester, programYear, program, regStatus);
-		                    studentInterface.setVisible(true);
-		                    frameLogin.dispose();
-		                    
-		                } else {
-		                    JOptionPane.showMessageDialog(null, "Invalid username or password", "Error", JOptionPane.INFORMATION_MESSAGE);
-		                    tfUname.setText("");
-		                    pfPassword.setText("");
-		                    tfUname.requestFocus();
-		                    return;
-		                }
-		            } catch (SQLException sqle) {
-		                JOptionPane.showMessageDialog(null, "Database connection error: " + sqle.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-		            }
-					
-				}
-				
+			public void actionPerformed(ActionEvent e) {
+				signIn();
 			}
 		});
 		btnSignIn.setBackground(new Color(102, 40, 0));
@@ -410,56 +396,7 @@ public class LoginPage {
 		});
 		btnSendCode.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				String username = tfFPUsername.getText();
-				
-				if(tfFPUsername.getText().isEmpty()) {
-	                JOptionPane.showMessageDialog(null, "Please enter your username/studentID");
-	                return;
-				} else {
-					
-					try {
-		                connectDB();
-		                String getCredentials = "SELECT * FROM Applicants WHERE studID = ?;";
-		                pst = con.prepareStatement(getCredentials);
-
-		                pst.setString(1, username);
-		                
-		                rs = pst.executeQuery();
-
-		                if (rs.next()) {
-		                	
-		                    studentID = rs.getString("studID");
-		                    studentPass = rs.getString("studPass");
-						
-		                    tfFPUsername.setText("");
-		                    
-		                    uniqueCode = generateRandomCode();
-		                    
-		                    String message = "Here is your unique 5-digit code: "+uniqueCode+". Please use this code for the intended purpose as per our previous communication.\n\n"
-		                    		+ "If you have any questions or encounter any issues, feel free to reach out to us.\n\n"
-		                    		+ "Thank you!\n\n"
-		                    		+ "Best regards,\n"
-		                    		+ "Frances Univerity";
-		                    
-		                    sendEmail("Your Unique 5-digit code", message);
-		                    
-			                JOptionPane.showMessageDialog(null, "Please check your email for your unique 5-digit code.");
-		                    
-		    				switchPanel(panel_4_1);
-		                    
-		                } else {
-		                    JOptionPane.showMessageDialog(null, "This username does not exist");
-		                    tfFPUsername.setText("");
-		                    tfFPUsername.requestFocus();
-		                    return;
-		                }
-		                
-		            } catch (SQLException sqle) {
-		                JOptionPane.showMessageDialog(null, "Database connection error: " + sqle.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-		            }
-				}
-				
+				sendCode();
 			}
 		});
 		btnSendCode.setForeground(new Color(102, 40, 0));
@@ -535,31 +472,7 @@ public class LoginPage {
 		RoundedButton btnConfirmCode = new RoundedButton("Confirm");
 		btnConfirmCode.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				if(tfVerificationCode.getText().equals(uniqueCode)) {
-					
-					String message = "Dear Student,\n\n"
-							+ "Congratulations! Your verification code has been successfully verified.\n\n"
-							+ "Here are your credentials to access your account:\n\n"
-							+ "Username: "+studentID+"\n"
-							+ "Password: "+studentPass+"\n"
-							+ "Please make sure to keep your credentials secure. If you did not request this verification, or if you encounter any issues, please reach out to us immediately.\n\n"
-							+ "Thank you for your attention, and we look forward to serving you!\n\n"
-							+ "Best regards,\n"
-							+ "Frances University";
-                    
-                    sendEmail("Verification Successful – Your Credentials", message);
-                    
-	                JOptionPane.showMessageDialog(null, "Verification Successful!. Please checck your email for your credentials");
-                    
-    				switchPanel(panel_3);
-    				
-				} else {
-					
-	                JOptionPane.showMessageDialog(null, "Input mismatch. Please try again.");
-	                return;
-				}
-				
+				confirmCode();
 			}
 		});
 		btnConfirmCode.addMouseListener(new MouseAdapter() {
