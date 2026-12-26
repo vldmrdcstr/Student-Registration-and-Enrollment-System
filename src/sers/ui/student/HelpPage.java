@@ -11,7 +11,7 @@ import sers.ui.look.Theme;
 final class HelpPage extends Page {
 
 	private static final String[][] QUESTIONS = {
-			{ "What is this app for?", "It shows your schedule, courses, grades and fees. You can also print your certificate and enroll for the next semester." },
+			{ "What is this app for?", "It shows your schedule, courses, grades and fees. You can also print your certificate and grade slips, and enroll for the next semester." },
 			{ "How can I update my contact information?", "Open My profile, change it, and press Save changes." },
 			{ "Where can I find and pay my fees?", "Open Fees and press Pay now. You can pay everything at once or a part of it." },
 			{ "How can I drop a course?", "Open Courses and grades and press Ask to drop next to the course. The registrar decides." },

@@ -17,6 +17,11 @@ public final class Grades {
 		return grade != null && !grade.equals(FAILED) && !grade.equals(INCOMPLETE);
 	}
 
+	/** "Passed", "Failed", "Incomplete" or "No grade yet" */
+	public static String result(String grade) {
+		return grade == null ? "No grade yet" : grade.equals(INCOMPLETE) ? "Incomplete" : isPassed(grade) ? "Passed" : "Failed";
+	}
+
 	/** The average weighted by units, such as "1.85". Courses without a number are left out; "-" if there are none. */
 	public static String average(List<EnrolledCourse> courses) {
 		double points = 0;

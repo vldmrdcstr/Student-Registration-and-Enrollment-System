@@ -8,13 +8,13 @@ import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-/** A line at the top of a page that says what just happened, sometimes with a button to undo it. */
+/** A line at the top of a page that says what just happened, sometimes with a button to undo it or to do something next. */
 public final class Notice extends JPanel {
 
 	private final JLabel text = Theme.label("", Theme.strong(15), Theme.INFO_TEXT);
-	private Runnable undo;
+	private Runnable next;
 	private final FlatButton button = new FlatButton("Undo", FlatButton.Kind.LINK, () -> {
-		Runnable action = undo;
+		Runnable action = next;
 		clear();
 		if (action != null) {
 			action.run();
@@ -31,15 +31,21 @@ public final class Notice extends JPanel {
 	}
 
 	/** Undo may be null. */
-	public void say(String message, Runnable undoAction) {
+	public void say(String message, Runnable undo) {
+		say(message, "Undo", undo);
+	}
+
+	/** The button does the action, which may be null. */
+	public void say(String message, String name, Runnable action) {
 		text.setText(message);
-		undo = undoAction;
-		button.setVisible(undoAction != null);
+		next = action;
+		button.setText(name);
+		button.setVisible(action != null);
 		setVisible(true);
 	}
 
 	public void clear() {
-		undo = null;
+		next = null;
 		setVisible(false);
 	}
 

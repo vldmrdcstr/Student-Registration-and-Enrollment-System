@@ -52,6 +52,14 @@ public final class GradeData {
 				+ "ORDER BY LOWER(a.lname), LOWER(a.fname)", GradeData::member, courseID, term.schoolYear(), term.semester());
 	}
 
+	/** The teachers who gave the grades of a class. Empty until all grades are in, or if the administrator gave them all. */
+	public static List<String> graders(Connection con, int courseID, Term term) throws SQLException {
+		return Database.list(con, "SELECT t.name FROM teachers t JOIN (SELECT ac.gradedby, bool_and(ac.grade IS NOT NULL) OVER () AS complete "
+				+ STUDENTS + "AND ac.courseid = ? AND e.schoolyear = ? AND e.semester = ?) x ON x.gradedby = t.teacherid "
+				+ "WHERE x.complete GROUP BY t.teacherid, t.name ORDER BY t.name",
+				rs -> rs.getString(1), courseID, term.schoolYear(), term.semester());
+	}
+
 	private static final String MEMBER = "SELECT ac.applicant_courseid, ac.coursestatus, ac.grade, e.yearlvl AS e_yearlvl, e.block, "
 			+ StudentData.COLUMNS + " " + STUDENTS;
 

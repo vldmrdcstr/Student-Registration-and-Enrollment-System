@@ -28,6 +28,7 @@ import sers.ui.look.Scroll;
 import sers.ui.look.Stack;
 import sers.ui.look.Tabs;
 import sers.ui.look.Theme;
+import sers.ui.parts.GradeSlip;
 import sers.util.Names;
 
 /** The courses of one semester on the first tab, and the grades of every semester on the second. */
@@ -136,9 +137,9 @@ final class CoursesPage extends Page {
 		return cards;
 	}
 
-	private static Card card(TermGrades term) {
+	private Card card(TermGrades term) {
 		String name = term.term().semester() + " " + term.term().schoolYear();
-		if (term.courses().stream().noneMatch(c -> c.grade() != null)) {
+		if (!term.hasGrades()) {
 			return message(name, "No grades yet. They show here once the school enters them.");
 		}
 		PlainTable table = new PlainTable().column("Course", 50).number("Units", 10).number("Grade", 10).number("Result", 20);
@@ -149,7 +150,8 @@ final class CoursesPage extends Page {
 					bad ? right(c.result()) : c.result());
 			units += c.isDropped() ? 0 : c.course().units();
 		}
-		return table.total("Weighted average", units, Grades.average(term.courses())).inCard(name);
+		return table.total("Weighted average", units, Grades.average(term.courses())).inCard(name,
+				new FlatButton("Print grade slip", Kind.PLAIN, () -> GradeSlip.show(window, window.student(), term)));
 	}
 
 	private static Component right(String text) {

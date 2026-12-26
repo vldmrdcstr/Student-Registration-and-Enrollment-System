@@ -28,7 +28,7 @@ public final class GradeService {
 			List<TermGrades> history = new ArrayList<>();
 			for (Enrollment enrollment : EnrollmentData.ofStudent(con, applicantID)) {
 				if (enrollment.isEnrolled()) {
-					history.add(new TermGrades(enrollment.term(), EnrollmentData.courses(con, enrollment.id())));
+					history.add(new TermGrades(enrollment, EnrollmentData.courses(con, enrollment.id())));
 				}
 			}
 			return history;

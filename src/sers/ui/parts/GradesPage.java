@@ -25,6 +25,7 @@ import sers.model.GradeChange;
 import sers.model.Grades;
 import sers.model.Term;
 import sers.service.GradeBook;
+import sers.service.Reports;
 import sers.ui.look.Card;
 import sers.ui.look.Choice;
 import sers.ui.look.FlatButton;
@@ -127,9 +128,9 @@ public final class GradesPage extends Page {
 
 		JPanel head = new JPanel(new BorderLayout(16, 0));
 		head.setOpaque(false);
-		head.add(Stack.down(0, className, about), BorderLayout.WEST);
-		JLabel scale = Theme.label("3.00 is the lowest pass. 5.00 is failed.", Theme.text(14), Theme.MUTED);
-		head.add(scale, BorderLayout.EAST);
+		head.add(Stack.down(0, className, about, Theme.label("3.00 is the lowest pass. 5.00 is failed.", Theme.text(14), Theme.MUTED)),
+				BorderLayout.CENTER);
+		head.add(Stack.top(new FlatButton("Save as Excel", Kind.PLAIN, this::saveAsExcel)), BorderLayout.EAST);
 		head.setBorder(BorderFactory.createEmptyBorder(14, 16, 10, 16));
 		JPanel columns = line(label("Student"), label("Student ID"), label("Grade"), label("Result"));
 		columns.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.SOFT_LINE),
@@ -332,6 +333,16 @@ public final class GradesPage extends Page {
 			reopen(id);
 			window.say(Names.count(grades.size(), "grade", "grades") + " saved.", null);
 		}
+	}
+
+	private void saveAsExcel() {
+		if (!changes().isEmpty()) {
+			Popup.tell(window, "Save your grades first", "The Excel file only gets grades that are saved. "
+					+ Names.count(changes().size(), "grade is", "grades are") + " not saved yet.");
+			return;
+		}
+		window.attempt(() -> SaveFile.excel(window, "Class list " + shown.course().code() + " " + Names.programCode(shown.course().program())
+				+ " " + shown.term().semester() + " " + shown.term().schoolYear(), Reports.classList(book, shown)));
 	}
 
 	/** Opens one class, from another page. */

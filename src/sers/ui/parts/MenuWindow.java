@@ -156,6 +156,11 @@ public abstract class MenuWindow extends JFrame {
 		notice.say(message, undo);
 	}
 
+	/** Says what just happened, with a button for what to do next. */
+	public final void say(String message, String button, Runnable action) {
+		notice.say(message, button, action);
+	}
+
 	/** Takes the last message away, because it is not true any more. */
 	public final void quiet() {
 		notice.clear();

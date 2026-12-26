@@ -20,6 +20,6 @@ public record EnrolledCourse(int id, Course course, int fee, String status, Stri
 		if (isDropped()) {
 			return "Dropped";
 		}
-		return grade == null ? "No grade yet" : Grades.INCOMPLETE.equals(grade) ? "Incomplete" : isPassed() ? "Passed" : "Failed";
+		return Grades.result(grade);
 	}
 }

@@ -123,6 +123,17 @@ If Windows complains that a path is too long, move the project to a shorter fold
 - If two people have the same class open, neither can overwrite a grade the other just changed without seeing it first.
 - A closed account cannot sign in. Its courses and grades stay as they are, and it can be opened again.
 
+### Reports
+
+- **Class list (Excel):** open a class under **Grades** and press **Save as Excel**. Teachers can do this for their own
+  classes. It has the saved grades, so save new ones first.
+- **Enrolled students (Excel):** under **Enrolled students**, press **Save as Excel**. The file gets what the list shows at
+  that moment, so the search and the filters choose who is in it.
+- **Grade slip (printed):** under **Enrolled students**, select a student and press **Print grade slip**. Students can print
+  their own under **Courses and grades > My grades**. It needs at least one grade.
+- The Excel files have names, emails, phone numbers and grades in them, and no password. Be careful who gets them.
+- What goes into the Excel files is in `src/sers/service/Reports.java`.
+
 ### The activity log
 
 - **Activity** shows the administrator who changed what, and when: grades, applications, drop requests, payments,
@@ -145,11 +156,11 @@ Each layer only uses the ones below it.
 | `ui/student` | The student's window, with one class for each page |
 | `ui/apply` | The application form, with one class for each step |
 | `ui/look` | Colours, fonts, buttons, form fields, lists and layouts |
-| `ui/parts` | What several windows share: the window with a menu, lists, the grades page, the timetable, printing |
+| `ui/parts` | What several windows share: the window with a menu, lists, the grades page, the timetable, printing and saving files |
 | `service` | The rules: who may enroll, drop or pay. No windows, no SQL. |
 | `data` | The only place with SQL |
 | `model` | Plain objects such as `Student`, `Course` and `Enrollment` |
-| `util` | Settings file, form checks and names |
+| `util` | Settings file, form checks, names and Excel files |
 
 `src/images` has the pictures, `database` the SQL files, `test` the automatic tests, and `tools` the icon of the
 double-click app that `build-app.bat` makes.

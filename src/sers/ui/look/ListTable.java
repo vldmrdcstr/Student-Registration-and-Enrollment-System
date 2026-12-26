@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -269,6 +270,11 @@ public final class ListTable<T> extends JTable {
 		} else {
 			setRowSelectionInterval(row, row);
 		}
+	}
+
+	/** What the list shows now: only what the search found, in the order it is sorted. */
+	public List<T> shown() {
+		return IntStream.range(0, getRowCount()).mapToObj(row -> items.get(convertRowIndexToModel(row))).toList();
 	}
 
 	/** The selected item, or null. */

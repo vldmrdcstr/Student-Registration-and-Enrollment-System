@@ -23,6 +23,15 @@ public final class Stack implements LayoutManager2 {
 	private final int gap;
 	private final Set<Component> growing = new HashSet<>();
 
+	/** Only gets what the growing components do not need. */
+	private static final class Space extends JPanel {
+		Space() {
+			super(null);
+			setOpaque(false);
+			setPreferredSize(new Dimension(0, 0));
+		}
+	}
+
 	private Stack(boolean down, int gap) {
 		this.down = down;
 		this.gap = gap;
@@ -62,9 +71,7 @@ public final class Stack implements LayoutManager2 {
 
 	/** An empty component that pushes the others apart. */
 	public static Component space(JPanel panel) {
-		JPanel space = new JPanel(null);
-		space.setOpaque(false);
-		space.setPreferredSize(new Dimension(0, 0));
+		Space space = new Space();
 		panel.add(space, GROW);
 		return space;
 	}
@@ -73,11 +80,13 @@ public final class Stack implements LayoutManager2 {
 	public void layoutContainer(Container parent) {
 		Insets in = parent.getInsets();
 		int width = parent.getWidth() - in.left - in.right, height = parent.getHeight() - in.top - in.bottom;
-		int used = 0, shown = 0, growers = 0;
+		int used = 0, shown = 0, growers = 0, spaces = 0;
 		for (Component c : parent.getComponents()) {
 			if (c.isVisible()) {
 				shown++;
-				if (growing.contains(c)) {
+				if (c instanceof Space) {
+					spaces++;
+				} else if (growing.contains(c)) {
 					growers++;
 				} else {
 					used += length(c.getPreferredSize());
@@ -85,17 +94,26 @@ public final class Stack implements LayoutManager2 {
 			}
 		}
 		int left = Math.max(0, (down ? height : width) - used - gap * Math.max(0, shown - 1));
+		int forSpaces = left;
+		for (int i = 0, others = growers; i < parent.getComponentCount(); i++) {
+			Component c = parent.getComponent(i);
+			if (c.isVisible() && growing.contains(c) && !(c instanceof Space)) {
+				forSpaces -= grow(c, forSpaces / others--);
+			}
+		}
+		left -= forSpaces;
 		int at = down ? in.top : in.left;
 		for (Component c : parent.getComponents()) {
 			if (!c.isVisible()) {
 				continue;
 			}
 			int length = length(c.getPreferredSize());
-			if (growing.contains(c)) {
-				int share = left / growers;
-				length = c.isMaximumSizeSet() ? Math.min(share, length(c.getMaximumSize())) : share;
+			if (c instanceof Space) {
+				length = forSpaces / spaces--;
+				forSpaces -= length;
+			} else if (growing.contains(c)) {
+				length = grow(c, left / growers--);
 				left -= length;
-				growers--;
 			}
 			if (down) {
 				c.setBounds(in.left, at, width, length);
@@ -104,6 +122,10 @@ public final class Stack implements LayoutManager2 {
 			}
 			at += length + gap;
 		}
+	}
+
+	private int grow(Component c, int share) {
+		return c.isMaximumSizeSet() ? Math.min(share, length(c.getMaximumSize())) : share;
 	}
 
 	private int length(Dimension size) {

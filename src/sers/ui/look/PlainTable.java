@@ -105,12 +105,24 @@ public final class PlainTable extends JPanel {
 
 	/** A table that stands in a card of its own, below a heading that may be null. */
 	public Card inCard(String heading) {
+		return inCard(heading, null);
+	}
+
+	/** The same with a button next to the heading. Both may be null. */
+	public Card inCard(String heading, Component button) {
 		Card card = new Card(new BorderLayout());
 		JPanel all = Stack.down(0);
 		if (heading != null) {
 			JLabel label = Theme.heading(heading);
 			label.setBorder(BorderFactory.createEmptyBorder(16, SIDE, 12, SIDE));
-			all.add(label);
+			JPanel head = Stack.across(16);
+			head.add(label, Stack.GROW);
+			if (button != null) {
+				JPanel right = Stack.down(0, button);
+				right.setBorder(BorderFactory.createEmptyBorder(10, 0, 6, SIDE));
+				head.add(right);
+			}
+			all.add(head);
 		} else {
 			all.setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
 		}

@@ -73,6 +73,12 @@ public final class GradeBook {
 		});
 	}
 
+	/** Whoever gave the grades if all of them are in, because the course may have another teacher by now. */
+	public String instructor(ClassList group) throws SQLException {
+		List<String> graders = read(con -> GradeData.graders(con, group.course().id(), group.term()));
+		return graders.isEmpty() ? group.course().instructor() : String.join(", ", graders);
+	}
+
 	private static RuleException notYours() {
 		return new RuleException("This is not one of your classes any more. Press F5 to see your classes.");
 	}
