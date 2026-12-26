@@ -3,13 +3,14 @@ package sers.ui.look;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 
 import javax.swing.JTextArea;
 
 /** Text that continues on the next line when it is wider than the given width. */
-public final class Para extends JTextArea {
+public class Para extends JTextArea {
 
 	private final int width;
 
@@ -32,6 +33,12 @@ public final class Para extends JTextArea {
 				}
 			}
 		});
+	}
+
+	/** Text areas scroll to themselves when their text changes. Nobody types here, so the page has to stay where it is. */
+	@Override
+	public void scrollRectToVisible(Rectangle area) {
+		// stays where it is
 	}
 
 	@Override

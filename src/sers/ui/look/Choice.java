@@ -22,8 +22,9 @@ import javax.swing.plaf.basic.BasicComboPopup;
 import javax.swing.plaf.basic.ComboPopup;
 
 /** A drop-down list in the style of the new screens. */
-public final class Choice<T> extends JComboBox<T> {
+public final class Choice<T> extends JComboBox<T> implements Input {
 
+	private boolean wrong;
 	private boolean marked; // drawn in the highlight colour, for a value that is not saved yet
 
 	/** The function turns an item into the text to show. */
@@ -46,6 +47,17 @@ public final class Choice<T> extends JComboBox<T> {
 				return label;
 			}
 		});
+	}
+
+	@Override
+	public void setWrong(boolean wrong) {
+		this.wrong = wrong;
+		repaint();
+	}
+
+	@Override
+	public void onChange(Runnable action) {
+		addActionListener(e -> action.run());
 	}
 
 	public void setMarked(boolean marked) {
@@ -111,7 +123,7 @@ public final class Choice<T> extends JComboBox<T> {
 
 		@Override
 		public void paint(Graphics g, JComponent c) {
-			Theme.paintField(c, g, false);
+			Theme.paintField(c, g, wrong);
 			if (marked) {
 				Graphics2D g2 = Theme.smooth(g);
 				g2.setColor(Theme.CHOSEN);

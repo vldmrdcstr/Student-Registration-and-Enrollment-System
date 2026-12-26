@@ -4,6 +4,7 @@ import jakarta.mail.MessagingException;
 import sers.model.Enrollment;
 import sers.model.Login;
 import sers.model.Student;
+import sers.util.Names;
 
 /** The text of every email the university sends. */
 final class Emails {
@@ -60,7 +61,7 @@ final class Emails {
 	static void payment(Student student, int amount, int due) {
 		Mailer.sendInBackground(student.email(), "Payment Confirmation - Successful Payment", "Dear " + student.firstLast() + ",\n"
 				+ "We are pleased to inform you that your payment has been successfully processed.\n\n"
-				+ "Amount Paid: Php " + amount + "\nStill to Pay: Php " + due + "\n\n"
+				+ "Amount Paid: " + Names.money(amount) + "\nStill to Pay: " + Names.money(due) + "\n\n"
 				+ "Thank you for your prompt payment!" + BYE);
 	}
 }

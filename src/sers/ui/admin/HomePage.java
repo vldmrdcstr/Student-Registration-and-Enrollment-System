@@ -38,8 +38,8 @@ final class HomePage extends Page {
 		super(window);
 		JPanel columns = new JPanel(new GridLayout(1, 2, 24, 0));
 		columns.setOpaque(false);
-		columns.add(top(card(waiting)));
-		columns.add(top(Stack.down(24, card(enrolled), card(full))));
+		columns.add(Stack.top(card(waiting)));
+		columns.add(Stack.top(Stack.down(24, card(enrolled), card(full))));
 		add(Scroll.down(columns, Theme.GROUND));
 	}
 
@@ -49,16 +49,8 @@ final class HomePage extends Page {
 		return card;
 	}
 
-	/** Keeps the component at its own height instead of stretching it. */
-	private static JPanel top(Component content) {
-		JPanel panel = new JPanel(new BorderLayout());
-		panel.setOpaque(false);
-		panel.add(content, BorderLayout.NORTH);
-		return panel;
-	}
-
 	@Override
-	void refresh() throws SQLException {
+	public void refresh() throws SQLException {
 		Waiting w = OverviewService.waiting();
 		Map<String, Map<String, Integer>> counts = OverviewService.enrolled();
 		List<Course> courses = OverviewService.almostFull();

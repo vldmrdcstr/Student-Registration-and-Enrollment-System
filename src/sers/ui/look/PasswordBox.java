@@ -7,7 +7,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JPasswordField;
 
 /** A password field that looks like a TextBox. */
-public final class PasswordBox extends JPasswordField {
+public final class PasswordBox extends JPasswordField implements Input {
 
 	private final char dot;
 	private boolean wrong;
@@ -23,9 +23,15 @@ public final class PasswordBox extends JPasswordField {
 		dot = getEchoChar();
 	}
 
+	@Override
 	public void setWrong(boolean wrong) {
 		this.wrong = wrong;
 		repaint();
+	}
+
+	@Override
+	public void onChange(Runnable action) {
+		Theme.onChange(this, action);
 	}
 
 	/** Shows the letters instead of dots. */

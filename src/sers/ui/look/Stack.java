@@ -1,5 +1,6 @@
 package sers.ui.look;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -27,6 +28,11 @@ public final class Stack implements LayoutManager2 {
 		this.gap = gap;
 	}
 
+	/** For a class that places its own parts this way. */
+	static Stack layout(boolean down, int gap) {
+		return new Stack(down, gap);
+	}
+
 	/** A see-through panel with these components below each other. */
 	public static JPanel down(int gap, Component... parts) {
 		return panel(new Stack(true, gap), parts);
@@ -43,6 +49,14 @@ public final class Stack implements LayoutManager2 {
 		for (Component part : parts) {
 			panel.add(part);
 		}
+		return panel;
+	}
+
+	/** Keeps a component at its own height, at the top of the space it gets. */
+	public static JPanel top(Component content) {
+		JPanel panel = new JPanel(new BorderLayout());
+		panel.setOpaque(false);
+		panel.add(content, BorderLayout.NORTH);
 		return panel;
 	}
 

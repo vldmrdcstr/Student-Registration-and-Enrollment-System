@@ -6,11 +6,9 @@ import java.awt.Graphics2D;
 
 import javax.swing.BorderFactory;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 
 /** A text field that can show a hint while it is empty, and a red edge when something is wrong. */
-public final class TextBox extends JTextField {
+public final class TextBox extends JTextField implements Input {
 
 	private final String hint;
 	private boolean wrong;
@@ -29,29 +27,15 @@ public final class TextBox extends JTextField {
 		}
 	}
 
+	@Override
 	public void setWrong(boolean wrong) {
 		this.wrong = wrong;
 		repaint();
 	}
 
-	/** Runs the action after every change of the text. */
+	@Override
 	public void onChange(Runnable action) {
-		getDocument().addDocumentListener(new DocumentListener() {
-			@Override
-			public void insertUpdate(DocumentEvent e) {
-				action.run();
-			}
-
-			@Override
-			public void removeUpdate(DocumentEvent e) {
-				action.run();
-			}
-
-			@Override
-			public void changedUpdate(DocumentEvent e) {
-				action.run();
-			}
-		});
+		Theme.onChange(this, action);
 	}
 
 	@Override

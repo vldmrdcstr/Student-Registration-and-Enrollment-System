@@ -1,8 +1,9 @@
 package sers.util;
 
 import java.util.List;
+import java.util.Locale;
 
-/** Formats names, programs, year levels and blocks the same way on every screen. */
+/** Formats names, programs, year levels, blocks and amounts the same way on every screen. */
 public final class Names {
 
 	public static final List<String> YEAR_LEVELS = List.of("1st Year (Freshman)", "2nd Year (Sophomore)",
@@ -12,6 +13,16 @@ public final class Names {
 			"Bachelor of Science in Computer Science", "Bachelor of Science in Computer Engineering");
 
 	private Names() {
+	}
+
+	/** "Php 1,500" */
+	public static String money(int amount) {
+		return String.format(Locale.ENGLISH, "Php %,d", amount);
+	}
+
+	/** "1 course" or "3 courses" */
+	public static String count(int number, String one, String many) {
+		return number + " " + (number == 1 ? one : many);
 	}
 
 	/** "Bachelor of Science in Information Technology" becomes "Information Technology". */

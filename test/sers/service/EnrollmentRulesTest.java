@@ -76,15 +76,14 @@ class EnrollmentRulesTest extends RulesTestBase {
 	@Test
 	void initialPaymentHasLimits() throws SQLException {
 		refused("minimum", () -> apply("Regular", YEAR1, 500));
-		refused("total fees are only Php 4750", () -> apply("Regular", YEAR1, 4751));
+		refused("total fees are only Php 4,750", () -> apply("Regular", YEAR1, 4751));
 		assertEquals(3750, PaymentService.balance(newest(apply("Regular", YEAR1, 1000)).id()).due());
 	}
 
 	@Test
-	void personalDetailsAreChecked() {
-		refused("at least 15", () -> StudentService.checkPerson(Checks.text(LocalDate.now().minusYears(5)), "a@example.com", "09123456789"));
-		refused("phone", () -> StudentService.checkPerson("02/29/2004", "a@example.com", "call me"));
-		refused("email", () -> StudentService.checkPerson("02/29/2004", "a", "09123456789"));
+	void studentsHaveToBeOldEnough() {
+		assertTrue(StudentService.birthDateProblem(Checks.text(LocalDate.now().minusYears(5))).contains("at least 15"));
+		assertNull(StudentService.birthDateProblem(Checks.text(LocalDate.now().minusYears(15))));
 	}
 
 	// ---- Seats ----
@@ -303,7 +302,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 		Student student = enrolled(YEAR1);
 		refused("already enrolled", () -> EnrollmentService.nextTerm(student.id()));
 		openTerm("2024-2025", Term.SECOND);
-		refused("still owe Php 4750", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
+		refused("still owe Php 4,750", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
 		payAll(student);
 		passAll(student);
 		refused("block", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 4104"));

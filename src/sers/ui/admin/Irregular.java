@@ -47,7 +47,7 @@ final class Irregular extends Page {
 	}
 
 	@Override
-	void refresh() throws SQLException {
+	public void refresh() throws SQLException {
 		students.refresh();
 		if (picking) {
 			picker.refresh();
@@ -56,20 +56,20 @@ final class Irregular extends Page {
 
 	/** Leaving the page goes back to the list. Courses that were already added stay added. */
 	@Override
-	boolean mayLeave() {
+	public boolean mayLeave() {
 		picking = false;
 		cards.show(this, "list");
 		return true;
 	}
 
 	@Override
-	void fit(boolean compact) {
+	public void fit(boolean compact) {
 		students.fit(compact);
 		picker.fit(compact);
 	}
 
 	@Override
-	void find() {
+	public void find() {
 		(picking ? picker : students).find();
 	}
 
@@ -99,7 +99,7 @@ final class Irregular extends Page {
 		@Override
 		void describe(EnrollmentRow r, Details to) {
 			FullForm.student(r, to);
-			to.row("Paid", money(r.balance().paid()));
+			to.row("Paid", Names.money(r.balance().paid()));
 			window.attempt(() -> {
 				List<EnrolledCourse> courses = EnrollmentService.courses(r.enrollment().id());
 				to.row("Courses chosen", courses.isEmpty() ? "None yet" : courses.size());

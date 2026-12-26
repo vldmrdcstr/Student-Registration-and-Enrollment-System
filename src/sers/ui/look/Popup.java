@@ -51,7 +51,15 @@ public final class Popup {
 	private static JComponent message(String text) {
 		// Long texts wrap at this width. HTML labels need a fixed one.
 		boolean wide = text.length() > 60 && text.lines().anyMatch(line -> line.length() > 60);
-		return Theme.label("<html>" + (wide ? "<div style='width:330px'>" : "<div>") + Theme.html(text) + "</div></html>");
+		return html("<html>" + (wide ? "<div style='width:330px'>" : "<div>") + Theme.html(text) + "</div></html>");
+	}
+
+	/** The only labels that understand HTML. Everything a person typed has to go through Theme.html first. */
+	private static JLabel html(String text) {
+		JLabel label = new JLabel(text);
+		label.setFont(Theme.text(15));
+		label.setForeground(Theme.TEXT);
+		return label;
 	}
 
 	private static boolean show(Component parent, String title, JComponent content, String yes, String no, FlatButton.Kind kind,
@@ -59,7 +67,9 @@ public final class Popup {
 		Window owner = parent instanceof Window w ? w : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
 		JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
 		boolean[] answer = new boolean[1];
-		JLabel problem = Theme.label("", Theme.strong(14), Theme.BAD);
+		JLabel problem = html("");
+		problem.setFont(Theme.strong(14));
+		problem.setForeground(Theme.BAD);
 		problem.setVisible(false);
 
 		FlatButton accept = new FlatButton(yes, kind, () -> {

@@ -168,12 +168,12 @@ final class GradesPage extends Page {
 	}
 
 	@Override
-	void fit(boolean compact) {
+	public void fit(boolean compact) {
 		left.setPreferredSize(new Dimension(compact ? NARROW : WIDE, 100));
 	}
 
 	@Override
-	void refresh() throws SQLException {
+	public void refresh() throws SQLException {
 		List<Term> choices = GradeService.terms();
 		Term before = term.chosen();
 		loading = true;
@@ -284,7 +284,7 @@ final class GradesPage extends Page {
 	private void changed() {
 		rows.forEach(Row::describe);
 		int count = changes().size();
-		unsaved.setText(count == 0 ? "All grades are saved" : count(count, "grade", "grades") + " not saved yet");
+		unsaved.setText(count == 0 ? "All grades are saved" : Names.count(count, "grade", "grades") + " not saved yet");
 		unsaved.setForeground(count == 0 ? Theme.MUTED : Theme.TEXT);
 		undo.setEnabled(count > 0);
 		save.setEnabled(count > 0);
@@ -295,11 +295,11 @@ final class GradesPage extends Page {
 	}
 
 	@Override
-	boolean mayLeave() {
+	public boolean mayLeave() {
 		if (changes().isEmpty()) {
 			return true;
 		}
-		if (Popup.confirm(window, "Leave without saving?", count(changes().size(), "grade is", "grades are") + " not saved yet.", "Leave without saving")) {
+		if (Popup.confirm(window, "Leave without saving?", Names.count(changes().size(), "grade is", "grades are") + " not saved yet.", "Leave without saving")) {
 			undoChanges();
 			return true;
 		}
@@ -326,7 +326,7 @@ final class GradesPage extends Page {
 			rows = List.of(); // they are saved, so nothing has to be asked
 			window.update();
 			reopen(id);
-			window.say(count(grades.size(), "grade", "grades") + " saved.", null);
+			window.say(Names.count(grades.size(), "grade", "grades") + " saved.", null);
 		}
 	}
 

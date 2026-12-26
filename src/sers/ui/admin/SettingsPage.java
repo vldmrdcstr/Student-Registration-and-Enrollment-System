@@ -18,8 +18,8 @@ import sers.ui.look.Card;
 import sers.ui.look.Choice;
 import sers.ui.look.FlatButton;
 import sers.ui.look.FlatButton.Kind;
-import sers.ui.look.Para;
 import sers.ui.look.Popup;
+import sers.ui.look.Problem;
 import sers.ui.look.Scroll;
 import sers.ui.look.Stack;
 import sers.ui.look.TextBox;
@@ -34,7 +34,7 @@ final class SettingsPage extends Page {
 	private final TextBox schoolYear = new TextBox("2026-2027"), opens = new TextBox("MM/dd/yyyy"), closes = new TextBox("MM/dd/yyyy"),
 			dropUntil = new TextBox("MM/dd/yyyy"), mostUnits = new TextBox("");
 	private final Choice<String> semester = new Choice<>(List.of(Term.FIRST, Term.SECOND), s -> s);
-	private final Para problem = new Para("", WIDTH, Theme.strong(14), Theme.BAD);
+	private final Problem problem = new Problem(WIDTH);
 	private List<String> saved = List.of();
 
 	SettingsPage(AdminWindow window) {
@@ -47,7 +47,6 @@ final class SettingsPage extends Page {
 		field(grid, "Enrollment closes", closes, "Leave empty for no last day");
 		field(grid, "Last day to drop a course", dropUntil, "Leave empty for no last day");
 		field(grid, "Most units for irregular students", mostUnits, "Regular students take their block's courses");
-		problem.setVisible(false);
 		JPanel buttons = Stack.across(10, new FlatButton("Save settings", Kind.MAIN, this::save));
 		Stack.space(buttons);
 		Card card = Card.down(18, Theme.heading("Enrollment"), grid, problem, buttons);
@@ -55,10 +54,7 @@ final class SettingsPage extends Page {
 		JPanel row = new JPanel(new BorderLayout());
 		row.setOpaque(false);
 		row.add(card, BorderLayout.WEST);
-		JPanel top = new JPanel(new BorderLayout());
-		top.setOpaque(false);
-		top.add(row, BorderLayout.NORTH);
-		add(Scroll.down(top, Theme.GROUND));
+		add(Scroll.down(Stack.top(row), Theme.GROUND));
 	}
 
 	private static void field(JPanel grid, String text, JComponent field, String hint) {
@@ -69,7 +65,7 @@ final class SettingsPage extends Page {
 	}
 
 	@Override
-	void refresh() throws SQLException {
+	public void refresh() throws SQLException {
 		Settings s = SettingsService.current();
 		schoolYear.setText(s.term().schoolYear());
 		semester.setSelectedItem(s.term().semester());
@@ -77,7 +73,7 @@ final class SettingsPage extends Page {
 		closes.setText(Checks.text(s.closes()));
 		dropUntil.setText(Checks.text(s.dropUntil()));
 		mostUnits.setText(String.valueOf(s.maxUnits()));
-		problem.setVisible(false);
+		problem.clear();
 		saved = typed();
 	}
 
@@ -87,7 +83,7 @@ final class SettingsPage extends Page {
 	}
 
 	@Override
-	boolean mayLeave() {
+	public boolean mayLeave() {
 		return saved.isEmpty() || saved.equals(typed())
 				|| Popup.confirm(window, "Leave without saving?", "The settings you changed are not saved yet.", "Leave without saving");
 	}
@@ -97,9 +93,7 @@ final class SettingsPage extends Page {
 			try {
 				SettingsService.save(schoolYear.getText(), semester.chosen(), opens.getText(), closes.getText(), dropUntil.getText(), mostUnits.getText());
 			} catch (RuleException e) {
-				problem.setText(e.getMessage());
-				problem.setVisible(true);
-				revalidate();
+				problem.say(e.getMessage());
 				return;
 			}
 			window.update();

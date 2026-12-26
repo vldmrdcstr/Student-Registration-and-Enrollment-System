@@ -1,6 +1,7 @@
 package sers.service;
 
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import sers.data.Database;
@@ -26,28 +27,63 @@ public final class StudentService {
 		return Database.read(con -> StudentData.details(con, enrollmentID));
 	}
 
-	/** The rules shared by the registration form and Edit Profile. */
-	public static void checkPerson(String birthDate, String email, String phone) {
+	/** What is wrong with a date of birth, or null if it is fine. */
+	static String birthDateProblem(String birthDate) {
 		int age = Checks.age(birthDate);
 		if (age < 0) {
-			throw new RuleException("Date of Birth must be a real date in MM/dd/yyyy format.");
+			return "This must be a real date, such as 02/28/2006.";
 		}
-		if (age < MIN_AGE || age > MAX_AGE) {
-			throw new RuleException("Please check the Date of Birth. Students must be at least " + MIN_AGE + " years old.");
+		return age < MIN_AGE || age > MAX_AGE ? "Please check the date. Students must be at least " + MIN_AGE + " years old." : null;
+	}
+
+	static String emailProblem(String email) {
+		return Checks.isEmail(email) ? null : "This is not a complete email address.";
+	}
+
+	static String phoneProblem(String phone) {
+		return Checks.isPhone(phone) ? null : "This must be a phone number, such as 09123456789.";
+	}
+
+	/** What is wrong with a changed profile, by the column names of the applicants table. Empty if everything is fine. */
+	public static Map<String, String> checkProfile(Student student) {
+		Map<String, String> problems = new LinkedHashMap<>();
+		check(problems, "fname", student.firstName(), true);
+		check(problems, "mname", student.middleName(), false);
+		check(problems, "lname", student.lastName(), true);
+		check(problems, "dob", student.birthDate(), true);
+		check(problems, "email", student.email(), true);
+		check(problems, "phone", student.phone(), true);
+		return problems;
+	}
+
+	/** Checks one field of a form: empty although it is needed, too long for the database, or not what the column holds. */
+	static void check(Map<String, String> problems, String column, String typed, boolean needed) {
+		if (typed == null || typed.isBlank()) {
+			if (needed) {
+				problems.put(column, "Please fill this in.");
+			}
+			return;
 		}
-		if (!Checks.isEmail(email)) {
-			throw new RuleException("Invalid email address");
-		}
-		if (!Checks.isPhone(phone)) {
-			throw new RuleException("Please enter a valid phone number, such as 09123456789.");
+		int longest = switch (column) {
+		case "fname", "mname", "lname", "nationality", "relationship" -> 100;
+		default -> 255;
+		};
+		String problem = typed.length() > longest ? "Please use at most " + longest + " characters." : switch (column) {
+		case "dob" -> birthDateProblem(typed);
+		case "email", "schemail" -> emailProblem(typed);
+		case "phone", "parphone" -> phoneProblem(typed);
+		case "schphone" -> Checks.isPhone(typed) ? null : "This must be a phone number, such as 043-123-4567.";
+		default -> null;
+		};
+		if (problem != null) {
+			problems.put(column, problem);
 		}
 	}
 
 	public static void saveProfile(Student student) throws SQLException {
-		if (Checks.anyBlank(student.firstName(), student.lastName(), student.birthDate(), student.email(), student.phone())) {
-			throw new RuleException("Please fill in every field. Only the middle name may be empty.");
+		for (String problem : checkProfile(student).values()) {
+			throw new RuleException(problem);
 		}
-		checkPerson(student.birthDate(), student.email(), student.phone());
 		Database.inTransaction(con -> {
 			Student old = StudentData.find(con, student.studentID());
 			if (!student.email().equalsIgnoreCase(old.email()) && StudentData.emailIsUsed(con, student.email(), student.id())) {

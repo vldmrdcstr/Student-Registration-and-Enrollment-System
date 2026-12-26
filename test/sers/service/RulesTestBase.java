@@ -61,7 +61,10 @@ abstract class RulesTestBase {
 		Map<String, String> form = new HashMap<>(Map.of("fname", "Test", "lname", "Person" + people, "dob", "02/29/2004",
 				"email", "person" + people + "@example.com", "phone", "09123456789", "program", IT, "yearlvl", yearLevel,
 				"type", type, "block", type.equals("Regular") ? "BSIT " + yearLevel.charAt(0) + "104" : "N/A"));
-		form.put("mname", "");
+		form.putAll(Map.of("mname", "", "gender", "Female", "nationality", "Filipino", "permadd", "1 Main St", "curradd", "1 Main St",
+				"mother", "Maria Person", "parphone", "09123456780"));
+		form.putAll(Map.of("prevschool", "Test High", "strand_prog", "STEM", "schadd", "Lipa", "schemail", "school@example.com",
+				"schphone", "043-123-4567"));
 		return form;
 	}
 

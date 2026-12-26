@@ -89,7 +89,7 @@ final class Picker extends ListPage<CourseChoice> {
 		Course course = c.course();
 		boolean added = has(course);
 		to.title(course.name(), course.code()).row("Instructor", course.instructor()).row("Room", course.room())
-				.row("Time", course.day() + ", " + course.time()).row("Units", course.units()).row("Seats taken", course.taken() + " of " + course.slots()).row("Fee", money(course.fee()))
+				.row("Time", course.day() + ", " + course.time()).row("Units", course.units()).row("Seats taken", course.taken() + " of " + course.slots()).row("Fee", Names.money(course.fee()))
 				.row("Status", status(c));
 		to.buttons(new FlatButton(added ? "Remove this course" : "Add this course", added ? Kind.DANGER : Kind.PLAIN, this::change));
 
@@ -100,9 +100,9 @@ final class Picker extends ListPage<CourseChoice> {
 			to.note("No courses yet. Add at least one.");
 		}
 		for (EnrolledCourse m : mine) {
-			to.row(m.course().code() + " " + m.course().name(), count(m.course().units(), "unit", "units"));
+			to.row(m.course().code() + " " + m.course().name(), Names.count(m.course().units(), "unit", "units"));
 		}
-		to.row("Units", units + " of at most " + mostUnits).row("Total with other fees", money(fees + PaymentService.MISCELLANEOUS));
+		to.row("Units", units + " of at most " + mostUnits).row("Total with other fees", Names.money(fees + PaymentService.MISCELLANEOUS));
 	}
 
 	/** Adds the selected course, or takes it off again. */
@@ -133,7 +133,7 @@ final class Picker extends ListPage<CourseChoice> {
 
 	private void finish() {
 		if (!Popup.confirm(window, "Enroll this student?", student.student().lastFirst() + " will be enrolled in "
-				+ count(mine.size(), "course", "courses") + ". You cannot change the courses here after that.", "Enroll")) {
+				+ Names.count(mine.size(), "course", "courses") + ". You cannot change the courses here after that.", "Enroll")) {
 			return;
 		}
 		if (window.attempt(() -> EnrollmentService.finishCourses(student.enrollment().id()))) {

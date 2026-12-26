@@ -22,7 +22,6 @@ import sers.model.EnrollmentRow;
 import sers.model.Filter;
 import sers.model.NextTerm;
 import sers.model.Settings;
-import sers.model.Student;
 import sers.model.Term;
 import sers.util.Names;
 
@@ -212,7 +211,7 @@ public final class EnrollmentService {
 		List<EnrolledCourse> courses = EnrollmentData.courses(con, enrollment.id());
 		EnrolledCourse course = courses.stream().filter(c -> c.id() == enrolledCourseID).findFirst().orElseThrow();
 		if (!course.status().equals(EnrolledCourse.ACTIVE)) {
-			throw new RuleException("Please select an Active course only.");
+			throw new RuleException("This course was already dropped, or you already asked to drop it.");
 		}
 		if (course.grade() != null) {
 			throw new RuleException("This course already has a grade, so it can no longer be dropped.");
@@ -282,7 +281,7 @@ public final class EnrollmentService {
 				}
 				Balance balance = PaymentService.balance(con, enrollment.id());
 				if (balance.due() > 0) {
-					throw new RuleException("You still owe Php " + balance.due() + " for the " + enrollment.term()
+					throw new RuleException("You still owe " + Names.money(balance.due()) + " for the " + enrollment.term()
 							+ ". Please pay it before enrolling again.");
 				}
 				List<String> open = EnrollmentData.courses(con, enrollment.id()).stream()

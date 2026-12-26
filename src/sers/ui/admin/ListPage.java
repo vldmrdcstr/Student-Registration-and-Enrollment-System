@@ -70,7 +70,7 @@ abstract class ListPage<T> extends Page {
 	}
 
 	@Override
-	void refresh() throws SQLException {
+	public void refresh() throws SQLException {
 		list.show(load());
 	}
 
@@ -95,14 +95,14 @@ abstract class ListPage<T> extends Page {
 	}
 
 	@Override
-	void fit(boolean compact) {
+	public void fit(boolean compact) {
 		details.setWide(compact ? NARROW : WIDE);
 		list.setNarrow(compact);
 		selectionChanged();
 	}
 
 	@Override
-	void find() {
+	public void find() {
 		search.requestFocusInWindow();
 		search.selectAll();
 	}

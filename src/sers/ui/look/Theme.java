@@ -14,6 +14,7 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,9 @@ import java.util.Set;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 
 /** The colours, fonts and small drawing helpers shared by every screen. */
 public final class Theme {
@@ -74,7 +78,9 @@ public final class Theme {
 	}
 
 	public static JLabel label(String text, Font font, Color color) {
-		JLabel label = new JLabel(text);
+		JLabel label = new JLabel();
+		label.putClientProperty("html.disable", true); // somebody's name can never turn into HTML
+		label.setText(text);
 		label.setFont(font);
 		label.setForeground(color);
 		return label;
@@ -89,7 +95,7 @@ public final class Theme {
 	}
 
 	/** A copy of the pen that draws smooth lines and text. The caller has to dispose it. */
-	static Graphics2D smooth(Graphics g) {
+	public static Graphics2D smooth(Graphics g) {
 		Graphics2D g2 = (Graphics2D) g.create();
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		if (Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints") instanceof Map<?, ?> windows) {
@@ -101,7 +107,7 @@ public final class Theme {
 		return g2;
 	}
 
-	static RoundRectangle2D round(JComponent c, float inset) {
+	public static RoundRectangle2D round(JComponent c, float inset) {
 		return new RoundRectangle2D.Float(inset, inset, c.getWidth() - 2 * inset, c.getHeight() - 2 * inset, ARC, ARC);
 	}
 
@@ -118,7 +124,7 @@ public final class Theme {
 	}
 
 	/** Shows a ring around a control only when the keyboard was used to reach it. */
-	static void trackFocus(JComponent c) {
+	public static void trackFocus(JComponent c) {
 		c.addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusGained(FocusEvent e) {
@@ -152,7 +158,7 @@ public final class Theme {
 	}
 
 	/** The text, shortened with "..." if it is too wide. */
-	static String clip(String text, FontMetrics fm, int width) {
+	public static String clip(String text, FontMetrics fm, int width) {
 		if (fm.stringWidth(text) <= width) {
 			return text;
 		}
@@ -161,6 +167,43 @@ public final class Theme {
 			end--;
 		}
 		return text.substring(0, end).stripTrailing() + "...";
+	}
+
+	/** The text in lines that fit the width. A word that is too long gets a line of its own, shortened. */
+	public static List<String> wrap(String text, FontMetrics fm, int width) {
+		List<String> lines = new ArrayList<>();
+		String line = "";
+		for (String word : text.trim().split("\\s+")) {
+			String longer = line.isEmpty() ? word : line + " " + word;
+			if (!line.isEmpty() && fm.stringWidth(longer) > width) {
+				lines.add(line);
+				longer = word;
+			}
+			line = longer;
+		}
+		lines.add(line);
+		lines.replaceAll(l -> clip(l, fm, width));
+		return lines;
+	}
+
+	/** Runs the action after every change of the text. */
+	static void onChange(JTextComponent field, Runnable action) {
+		field.getDocument().addDocumentListener(new DocumentListener() {
+			@Override
+			public void insertUpdate(DocumentEvent e) {
+				action.run();
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				action.run();
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent e) {
+				action.run();
+			}
+		});
 	}
 
 	/** Shows typed text as text inside an HTML label, even if it contains &lt;b&gt;. */

@@ -7,37 +7,36 @@ import java.awt.EventQueue;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingWorker;
 
 import sers.model.Settings;
 import sers.model.Student;
 import sers.service.LoginService;
 import sers.service.PasswordReset;
 import sers.service.Passwords;
-import sers.service.RuleException;
 import sers.service.SettingsService;
 import sers.ui.admin.AdminWindow;
+import sers.ui.apply.ApplyWindow;
 import sers.ui.look.FlatButton;
 import sers.ui.look.FlatButton.Kind;
 import sers.ui.look.Notice;
 import sers.ui.look.Para;
 import sers.ui.look.PasswordBox;
 import sers.ui.look.Picture;
+import sers.ui.look.Problem;
 import sers.ui.look.Problems;
 import sers.ui.look.Scroll;
 import sers.ui.look.Stack;
 import sers.ui.look.TextBox;
 import sers.ui.look.Theme;
 import sers.ui.look.Windows;
+import sers.ui.look.Work;
+import sers.ui.student.StudentWindow;
 
 /**
  * The first window: signing in, a forgotten password, and the way to the application form. Anything that can take a
@@ -54,7 +53,7 @@ public class LoginPage extends JFrame {
 
 	private final TextBox username = new TextBox("");
 	private final PasswordBox password = new PasswordBox();
-	private final Para usernameProblem = problem(), signInProblem = problem();
+	private final Problem usernameProblem = new Problem(WIDTH), signInProblem = new Problem(WIDTH);
 	private final FlatButton show = new FlatButton("Show", Kind.PLAIN, this::togglePassword);
 	private final FlatButton signIn = new FlatButton("Sign in", Kind.MAIN, this::signIn);
 	private final FlatButton apply = new FlatButton("Apply now", Kind.GOLD, this::openRegistration);
@@ -63,17 +62,17 @@ public class LoginPage extends JFrame {
 	private boolean shown;
 
 	private final TextBox resetID = new TextBox("");
-	private final Para resetProblem = problem();
+	private final Problem resetProblem = new Problem(WIDTH);
 	private final FlatButton sendCode = new FlatButton("Send the code", Kind.MAIN, this::sendCode);
 
 	private final TextBox code = new TextBox("");
-	private final Para codeProblem = problem();
+	private final Problem codeProblem = new Problem(WIDTH);
 	private final FlatButton confirmCode = new FlatButton("Continue", Kind.MAIN, this::confirmCode);
 
 	private final JLabel newTitle = Theme.label("", Theme.title(32), Theme.BROWN);
 	private final Para newText = new Para("", WIDTH, Theme.text(15), Theme.MUTED);
 	private final PasswordBox newPassword = new PasswordBox(), again = new PasswordBox();
-	private final Para newProblem = problem();
+	private final Problem newProblem = new Problem(WIDTH);
 	private final FlatButton savePassword = new FlatButton("Save password", Kind.MAIN, this::saveNewPassword);
 	private Runnable afterPassword = () -> { };
 
@@ -136,7 +135,7 @@ public class LoginPage extends JFrame {
 	private JComponent signInForm() {
 		FlatButton forgot = new FlatButton("Forgot password?", Kind.LINK, () -> {
 			resetID.setText(username.getText().trim());
-			clear(resetProblem);
+			resetProblem.clear();
 			show(FORGOT, sendCode, resetID);
 		});
 		JPanel passwordLabel = new JPanel(new BorderLayout());
@@ -190,24 +189,6 @@ public class LoginPage extends JFrame {
 		return panel;
 	}
 
-	private static Para problem() {
-		Para para = new Para("", WIDTH, Theme.strong(14), Theme.BAD);
-		para.setVisible(false);
-		return para;
-	}
-
-	private static void say(Para problem, String text) {
-		problem.setText(text);
-		problem.setVisible(true);
-		problem.revalidate();
-	}
-
-	private static void clear(Para... problems) {
-		for (Para problem : problems) {
-			problem.setVisible(false);
-		}
-	}
-
 	private void show(String form, FlatButton button, JComponent first) {
 		cards.show(forms, form);
 		getRootPane().setDefaultButton(button);
@@ -216,44 +197,13 @@ public class LoginPage extends JFrame {
 
 	// ---- What the buttons do ----
 
-	/** Runs the work in the background while the button shows a turning circle, then continues with the result. */
-	private <T> void work(FlatButton button, String busy, Para problem, Callable<T> work, Consumer<T> then) {
-		clear(problem);
-		button.busy(busy);
-		new SwingWorker<T, Void>() {
-			@Override
-			protected T doInBackground() throws Exception {
-				return work.call();
-			}
-
-			@Override
-			protected void done() {
-				button.ready();
-				try {
-					then.accept(get());
-				} catch (InterruptedException e) {
-					Thread.currentThread().interrupt();
-				} catch (ExecutionException e) {
-					if (e.getCause() instanceof RuleException rule) {
-						say(problem, rule.getMessage());
-					} else if (e.getCause() instanceof SQLException sql) {
-						say(problem, Problems.explain(sql));
-					} else {
-						e.getCause().printStackTrace();
-						say(problem, "Something went wrong. Please try again.");
-					}
-				}
-			}
-		}.execute();
-	}
-
 	private record Start(Settings settings, boolean needsAdmin) {
 	}
 
 	/** Connects to the database, and asks for the administrator's password the first time the app runs. */
 	private void start() {
 		apply.setEnabled(false);
-		work(signIn, "Connecting...", signInProblem, () -> new Start(SettingsService.current(), LoginService.needsFirstAdmin()), start -> {
+		Work.run(signIn, "Connecting...", signInProblem, () -> new Start(SettingsService.current(), LoginService.needsFirstAdmin()), start -> {
 			String closed = start.settings().closedReason(LocalDate.now());
 			enrollment.setText(closed == null ? start.settings().term().semester() + " " + start.settings().term().schoolYear() + " is open."
 					: closed);
@@ -279,13 +229,14 @@ public class LoginPage extends JFrame {
 		char[] typed = password.getPassword();
 		username.setWrong(user.isEmpty());
 		password.setWrong(typed.length == 0);
-		clear(usernameProblem, signInProblem);
+		usernameProblem.clear();
+		signInProblem.clear();
 		done.clear();
 		if (user.isEmpty()) {
-			say(usernameProblem, "Enter your username.");
+			usernameProblem.say("Enter your username.");
 		}
 		if (typed.length == 0) {
-			say(signInProblem, "Enter your password.");
+			signInProblem.say("Enter your password.");
 		}
 		if (user.isEmpty() || typed.length == 0) {
 			(user.isEmpty() ? username : password).requestFocusInWindow();
@@ -293,7 +244,7 @@ public class LoginPage extends JFrame {
 		}
 		record Found(boolean admin, Student student) {
 		}
-		work(signIn, "Signing in...", signInProblem, () -> LoginService.isAdmin(user, typed) ? new Found(true, null)
+		Work.run(signIn, "Signing in...", signInProblem, () -> LoginService.isAdmin(user, typed) ? new Found(true, null)
 				: new Found(false, LoginService.signIn(user, typed)), found -> {
 					if (found.admin()) {
 						AdminWindow.open(this);
@@ -303,39 +254,35 @@ public class LoginPage extends JFrame {
 						password.setWrong(true);
 						password.setText("");
 						password.requestFocusInWindow();
-						say(signInProblem, "That username and password do not match.");
+						signInProblem.say("That username and password do not match.");
 					}
 				});
 	}
 
 	private void openStudent(Student student) {
 		try {
-			StudentPage.open(student);
-			dispose();
+			StudentWindow.open(this, student);
 		} catch (SQLException e) {
-			say(signInProblem, Problems.explain(e));
+			signInProblem.say(Problems.explain(e));
 		}
 	}
 
 	private void openRegistration() {
-		work(apply, "Opening...", signInProblem, SettingsService::openTerm, term -> {
-			RegistrationPage.open(term);
-			dispose();
-		});
+		Work.run(apply, "Opening...", signInProblem, SettingsService::openTerm, term -> ApplyWindow.open(this, term));
 	}
 
 	private void sendCode() {
 		String id = resetID.getText().trim();
 		if (id.isEmpty()) {
-			say(resetProblem, "Enter your student ID.");
+			resetProblem.say("Enter your student ID.");
 			return;
 		}
-		work(sendCode, "Sending...", resetProblem, () -> {
+		Work.run(sendCode, "Sending...", resetProblem, () -> {
 			reset.start(id);
 			return id;
 		}, sent -> {
 			code.setText("");
-			clear(codeProblem);
+			codeProblem.clear();
 			show(CODE, confirmCode, code);
 		});
 	}
@@ -347,10 +294,10 @@ public class LoginPage extends JFrame {
 				return "";
 			});
 		} else if (reset.isActive()) {
-			say(codeProblem, "That code is not correct. Please try again.");
+			codeProblem.say("That code is not correct. Please try again.");
 		} else {
 			show(FORGOT, sendCode, resetID);
-			say(resetProblem, "This code no longer works. Please ask for a new one.");
+			resetProblem.say("This code no longer works. Please ask for a new one.");
 		}
 	}
 
@@ -364,10 +311,10 @@ public class LoginPage extends JFrame {
 		newText.setText(text);
 		newPassword.setText("");
 		again.setText("");
-		clear(newProblem);
+		newProblem.clear();
 		afterPassword = () -> {
 			char[] typed = newPassword.getPassword();
-			work(savePassword, "Saving...", newProblem, () -> use.save(typed), user -> {
+			Work.run(savePassword, "Saving...", newProblem, () -> use.save(typed), user -> {
 				username.setText(user);
 				password.setText("");
 				show(SIGN_IN, signIn, user.isEmpty() ? username : password);
@@ -383,9 +330,9 @@ public class LoginPage extends JFrame {
 		newPassword.setWrong(small);
 		again.setWrong(!small && different);
 		if (small) {
-			say(newProblem, "Please use at least " + Passwords.MIN_LENGTH + " characters.");
+			newProblem.say("Please use at least " + Passwords.MIN_LENGTH + " characters.");
 		} else if (different) {
-			say(newProblem, "The two passwords are not the same.");
+			newProblem.say("The two passwords are not the same.");
 		} else {
 			afterPassword.run();
 		}

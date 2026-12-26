@@ -13,6 +13,7 @@ import sers.model.Enrollment;
 import sers.model.Payment;
 import sers.model.Refund;
 import sers.model.Student;
+import sers.util.Names;
 
 /** Fees, payments and refunds. */
 public final class PaymentService {
@@ -34,10 +35,10 @@ public final class PaymentService {
 	/** An irregular student's total is not known yet, so only the minimum applies to them. */
 	public static void checkInitialPayment(int amount, String type, int totalFees) {
 		if (amount < MIN_INITIAL_PAYMENT) {
-			throw new RuleException("The minimum initial payment is Php " + MIN_INITIAL_PAYMENT + ".");
+			throw new RuleException("The minimum initial payment is " + Names.money(MIN_INITIAL_PAYMENT) + ".");
 		}
 		if (type.equals(Enrollment.REGULAR) && amount > totalFees) {
-			throw new RuleException("Your total fees are only Php " + totalFees + ".");
+			throw new RuleException("Your total fees are only " + Names.money(totalFees) + ".");
 		}
 	}
 

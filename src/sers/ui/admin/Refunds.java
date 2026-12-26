@@ -10,6 +10,7 @@ import sers.ui.look.Details;
 import sers.ui.look.FlatButton;
 import sers.ui.look.FlatButton.Kind;
 import sers.ui.look.Popup;
+import sers.util.Names;
 
 /** Students who paid more than they owe. */
 final class Refunds extends ListPage<Refund> {
@@ -35,21 +36,21 @@ final class Refunds extends ListPage<Refund> {
 	@Override
 	void describe(Refund r, Details to) {
 		to.title(r.student().lastFirst(), r.student().studentID())
-				.row("To give back", money(r.amount())).row("Reason", reason(r)).row("Semester", r.term())
+				.row("To give back", Names.money(r.amount())).row("Reason", reason(r)).row("Semester", r.term())
 				.row("Phone", r.student().phone()).row("Email", r.student().email())
 				.note("Press the button after the cashier gave the money back.")
 				.buttons(new FlatButton("Record the refund", Kind.MAIN, () -> record(r)));
 	}
 
 	private void record(Refund r) {
-		if (!Popup.confirm(window, "Record this refund?", "Was " + money(r.amount()) + " given back to " + r.student().lastFirst()
+		if (!Popup.confirm(window, "Record this refund?", "Was " + Names.money(r.amount()) + " given back to " + r.student().lastFirst()
 				+ "? This cannot be undone.", "Yes, it was given back")) {
 			return;
 		}
 		boolean done = window.attempt(() -> PaymentService.refund(r));
 		window.update();
 		if (done) {
-			window.say("The refund of " + money(r.amount()) + " to " + r.student().lastFirst() + " is recorded.", null);
+			window.say("The refund of " + Names.money(r.amount()) + " to " + r.student().lastFirst() + " is recorded.", null);
 		}
 	}
 }

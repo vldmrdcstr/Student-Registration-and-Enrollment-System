@@ -27,6 +27,11 @@ public class Details extends Card {
 		this.width = width;
 	}
 
+	/** False if the page around it already scrolls. */
+	protected boolean scrolls() {
+		return true;
+	}
+
 	private int inside() {
 		return width - 2 * SIDE;
 	}
@@ -41,6 +46,11 @@ public class Details extends Card {
 		removeAll();
 		rows = Stack.down(9);
 		rows.setBorder(BorderFactory.createEmptyBorder(18, SIDE, 20, SIDE - BAR));
+		if (!scrolls()) {
+			rows.setBorder(BorderFactory.createEmptyBorder(18, SIDE, 20, SIDE));
+			add(rows);
+			return this;
+		}
 		JScrollPane scroll = Scroll.down(rows, java.awt.Color.WHITE);
 		scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS); // so the text never moves
 		add(scroll);

@@ -1,44 +1,22 @@
 package sers.ui.admin;
 
-import java.awt.BorderLayout;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Function;
-
-import javax.swing.JPanel;
 
 import sers.model.Balance;
 import sers.model.Term;
 import sers.ui.look.Choice;
+import sers.ui.parts.MenuPage;
 import sers.util.Names;
 
 /** One page of the administrator's window. */
-abstract class Page extends JPanel {
+abstract class Page extends MenuPage {
 
 	final AdminWindow window;
 
 	Page(AdminWindow window) {
-		super(new BorderLayout(20, 20));
 		this.window = window;
-		setOpaque(false);
-	}
-
-	/** Reads everything from the database again. Runs every time the page is opened. */
-	abstract void refresh() throws SQLException;
-
-	/** Asks before something that is not saved gets lost. */
-	boolean mayLeave() {
-		return true;
-	}
-
-	/** Called when the window becomes small or big. */
-	void fit(boolean compact) {
-	}
-
-	/** Puts the cursor in the page's search box, if it has one. */
-	void find() {
 	}
 
 	// ---- Small helpers for every page ----
@@ -70,16 +48,8 @@ abstract class Page extends JPanel {
 		return yearLevel.split(" ")[0];
 	}
 
-	static String money(int amount) {
-		return String.format(Locale.ENGLISH, "Php %,d", amount);
-	}
-
 	/** "Paid", "Partly paid", "Not paid" or "Overpaid" */
 	static String payment(Balance balance) {
 		return balance.refund() > 0 ? "Overpaid" : balance.status();
-	}
-
-	static String count(int number, String one, String many) {
-		return number + " " + (number == 1 ? one : many);
 	}
 }

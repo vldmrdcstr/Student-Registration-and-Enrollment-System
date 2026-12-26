@@ -67,7 +67,7 @@ final class Courses extends ListPage<Course> {
 		List<String> before = needs(c);
 		to.title(c.name(), c.code()).row("Program", Names.shortProgram(c.program())).row("Offered in", c.yearLevel() + ", " + c.semester())
 				.row("Instructor", c.instructor()).row("Day", c.day()).row("Time", c.time()).row("Room", c.room())
-				.row("Units", c.units()).row("Fee", money(c.fee())).row("Seats taken", c.taken() + " of " + c.slots())
+				.row("Units", c.units()).row("Fee", Names.money(c.fee())).row("Seats taken", c.taken() + " of " + c.slots())
 				.row("Open to students", c.offered() ? "Yes" : "No")
 				.row("Must pass first", before.isEmpty() ? "Nothing" : String.join(", ", before));
 		to.buttons(new FlatButton("Edit", Kind.MAIN, () -> edit(c)), new FlatButton("Prerequisites", Kind.PLAIN, () -> prerequisites(c)));
