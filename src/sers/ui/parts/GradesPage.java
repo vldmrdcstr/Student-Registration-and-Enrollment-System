@@ -1,4 +1,4 @@
-package sers.ui.admin;
+package sers.ui.parts;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -8,9 +8,7 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -23,9 +21,10 @@ import javax.swing.JScrollPane;
 import sers.model.ClassList;
 import sers.model.ClassMember;
 import sers.model.EnrolledCourse;
+import sers.model.GradeChange;
 import sers.model.Grades;
 import sers.model.Term;
-import sers.service.GradeService;
+import sers.service.GradeBook;
 import sers.ui.look.Card;
 import sers.ui.look.Choice;
 import sers.ui.look.FlatButton;
@@ -38,9 +37,11 @@ import sers.ui.look.Theme;
 import sers.util.Names;
 
 /** Where grades are entered: choose a semester and a class on the left, then fill in the grades. */
-final class GradesPage extends Page {
+public final class GradesPage extends Page {
 
 	private static final String NO_GRADE = "";
+	private final GradeBook book;
+	private final String noClasses;
 	private static final int WIDE = 310, NARROW = 264;
 
 	/** One student in the class, with the box for the grade. */
@@ -107,10 +108,13 @@ final class GradesPage extends Page {
 	private List<Row> rows = List.of();
 	private boolean loading; // true while the program changes the lists, not the user
 
-	GradesPage(AdminWindow window) {
+	/** The text is shown while there is nothing to grade in any semester. */
+	public GradesPage(MenuWindow window, GradeBook book, String noClasses) {
 		super(window);
+		this.book = book;
+		this.noClasses = noClasses;
 		scroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS); // keeps the boxes below their headings
-		classes.twoLines("Class", 24, c -> c.course().name(), c -> c.course().code() + ", " + c.course().yearLevel())
+		classes.twoLines("Class", 24, c -> c.course().name(), c -> c.course().code() + ", " + Names.programCode(c.course().program()) + " " + c.course().yearLevel())
 				.column("Graded", 10, c -> c.graded() + " of " + c.students());
 		classes.onChange(this::choose);
 		program.addActionListener(e -> filter());
@@ -174,7 +178,7 @@ final class GradesPage extends Page {
 
 	@Override
 	public void refresh() throws SQLException {
-		List<Term> choices = GradeService.terms();
+		List<Term> choices = book.terms();
 		Term before = term.chosen();
 		loading = true;
 		term = new Choice<>(choices, Term::toString);
@@ -203,7 +207,7 @@ final class GradesPage extends Page {
 
 	/** Reads the classes of the chosen semester. The class that was open stays open. */
 	private void load() throws SQLException {
-		all = term.chosen() == null ? List.of() : GradeService.classes(term.chosen());
+		all = term.chosen() == null ? List.of() : book.classes(term.chosen());
 		shown = null;
 		rows = List.of();
 		fillClasses();
@@ -250,7 +254,7 @@ final class GradesPage extends Page {
 		if (next == null) {
 			shown = null;
 			rows = List.of();
-			nothing.setText(all.isEmpty() ? "There are no enrolled students to grade yet." : "This program has no classes in this semester.");
+			nothing.setText(all.isEmpty() ? noClasses : "This program has no classes in this semester.");
 			cards.show(right, "nothing");
 			return;
 		}
@@ -258,7 +262,7 @@ final class GradesPage extends Page {
 	}
 
 	private void open(ClassList next) throws SQLException {
-		rows = GradeService.members(next.course().id(), term.chosen()).stream().map(Row::new).toList();
+		rows = book.members(next.course().id(), term.chosen()).stream().map(Row::new).toList();
 		shown = next;
 		className.setText(next.course().name());
 		about.setText(next.course().code() + ", " + Names.shortProgram(next.course().program()));
@@ -307,10 +311,10 @@ final class GradesPage extends Page {
 	}
 
 	private void save() {
-		Map<Integer, String> grades = new LinkedHashMap<>();
+		List<GradeChange> grades = new ArrayList<>();
 		List<String> replaced = new ArrayList<>();
 		for (Row row : changes()) {
-			grades.put(row.member.enrolledCourseID(), row.grade.chosen());
+			grades.add(new GradeChange(row.member.enrolledCourseID(), row.member.grade(), row.grade.chosen()));
 			if (row.member.grade() != null) {
 				replaced.add(row.member.student().lastFirst() + ": " + row.saved() + " to "
 						+ (row.grade.chosen().isEmpty() ? "no grade" : row.grade.chosen()));
@@ -321,13 +325,20 @@ final class GradesPage extends Page {
 				+ (replaced.size() > 10 ? "\n...and " + (replaced.size() - 10) + " more" : ""), "Change them")) {
 			return;
 		}
-		if (window.attempt(() -> GradeService.save(grades))) {
+		if (window.attempt(() -> book.save(grades))) {
 			int id = shown.course().id();
 			rows = List.of(); // they are saved, so nothing has to be asked
 			window.update();
 			reopen(id);
 			window.say(Names.count(grades.size(), "grade", "grades") + " saved.", null);
 		}
+	}
+
+	/** Opens one class, from another page. */
+	public void show(ClassList wanted) {
+		term.setSelectedItem(wanted.term());
+		program.setSelectedIndex(0);
+		reopen(wanted.course().id());
 	}
 
 	private void reopen(int courseID) {

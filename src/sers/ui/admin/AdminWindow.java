@@ -8,19 +8,21 @@ import javax.swing.JLabel;
 
 import sers.model.Settings;
 import sers.model.Waiting;
+import sers.service.GradeBook;
 import sers.service.OverviewService;
 import sers.service.SettingsService;
 import sers.ui.look.Chip;
 import sers.ui.look.LineIcon;
 import sers.ui.look.Theme;
 import sers.ui.look.Windows;
+import sers.ui.parts.GradesPage;
 import sers.ui.parts.MenuWindow;
 
 /** The administrator's window. */
 public final class AdminWindow extends MenuWindow {
 
 	static final String HOME = "Home", APPLICANTS = "Applicants", IRREGULAR = "Irregular students", ENROLLED = "Enrolled students",
-			DROPS = "Drop requests", COURSES = "Courses", GRADES = "Grades", REFUNDS = "Refunds", SETTINGS = "Settings";
+			DROPS = "Drop requests", COURSES = "Courses", TEACHERS = "Teachers", GRADES = "Grades", REFUNDS = "Refunds", SETTINGS = "Settings";
 
 	private final JLabel term;
 	private final Chip open;
@@ -48,7 +50,8 @@ public final class AdminWindow extends MenuWindow {
 		addPage(DROPS, LineIcon.MINUS, new Drops(this));
 		menu.group("Records");
 		addPage(COURSES, LineIcon.BOOK, new Courses(this));
-		addPage(GRADES, LineIcon.PAPER, new GradesPage(this));
+		addPage(TEACHERS, LineIcon.BOARD, new Teachers(this));
+		addPage(GRADES, LineIcon.PAPER, new GradesPage(this, GradeBook.ADMIN, "There are no enrolled students to grade yet."));
 		addPage(REFUNDS, LineIcon.MONEY, new Refunds(this));
 		addPage(SETTINGS, LineIcon.SLIDERS, new SettingsPage(this));
 	}

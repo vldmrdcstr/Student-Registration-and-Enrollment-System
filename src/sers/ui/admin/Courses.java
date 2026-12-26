@@ -22,6 +22,7 @@ import sers.ui.look.Scroll;
 import sers.ui.look.Stack;
 import sers.ui.look.Theme;
 import sers.ui.look.TickBox;
+import sers.ui.parts.ListPage;
 import sers.util.Names;
 
 /** Every course: its schedule, seats and prerequisites. */
@@ -53,7 +54,7 @@ final class Courses extends ListPage<Course> {
 	}
 
 	@Override
-	List<Course> load() throws SQLException {
+	protected List<Course> load() throws SQLException {
 		needs = PrerequisiteService.all();
 		return CourseService.list(new Filter(chosen(program), chosen(year), chosen(semester), null));
 	}
@@ -63,10 +64,11 @@ final class Courses extends ListPage<Course> {
 	}
 
 	@Override
-	void describe(Course c, Details to) {
+	protected void describe(Course c, Details to) {
 		List<String> before = needs(c);
 		to.title(c.name(), c.code()).row("Program", Names.shortProgram(c.program())).row("Offered in", c.yearLevel() + ", " + c.semester())
-				.row("Instructor", c.instructor()).row("Day", c.day()).row("Time", c.time()).row("Room", c.room())
+				.row("Instructor", c.instructor())
+				.row("Teacher account", c.teacherID() == null ? "No" : "Yes").row("Day", c.day()).row("Time", c.time()).row("Room", c.room())
 				.row("Units", c.units()).row("Fee", Names.money(c.fee())).row("Seats taken", c.taken() + " of " + c.slots())
 				.row("Open to students", c.offered() ? "Yes" : "No")
 				.row("Must pass first", before.isEmpty() ? "Nothing" : String.join(", ", before));

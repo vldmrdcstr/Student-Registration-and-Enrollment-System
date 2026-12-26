@@ -25,6 +25,7 @@ import sers.ui.look.Para;
 import sers.ui.look.Scroll;
 import sers.ui.look.Stack;
 import sers.ui.look.Theme;
+import sers.ui.parts.Page;
 import sers.util.Names;
 
 /** What waits for the administrator, and how full the university is. */

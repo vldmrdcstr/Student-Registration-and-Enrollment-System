@@ -3,9 +3,12 @@ package sers.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +19,7 @@ import sers.model.Course;
 import sers.model.EnrolledCourse;
 import sers.model.Enrollment;
 import sers.model.Filter;
+import sers.model.GradeChange;
 import sers.model.Student;
 import sers.model.Term;
 import sers.util.AppConfig;
@@ -35,6 +39,9 @@ abstract class RulesTestBase {
 	void emptyDatabase() throws SQLException {
 		assumeTrue(AppConfig.get("db.url", "").endsWith("_test"), "not a test database");
 		sql("TRUNCATE prerequisites, payments, applicant_courses, enrollments, applicants");
+		sql("UPDATE courses SET teacherid = NULL");
+		sql("DELETE FROM teachers");
+		sql("DELETE FROM admins WHERE username = 'principal'");
 		sql("UPDATE courses SET slots = 40, enrollmentstatus = 'Offered', fees = units * 250");
 		openTerm("2024-2025", Term.FIRST);
 	}
@@ -69,7 +76,7 @@ abstract class RulesTestBase {
 	}
 
 	Student apply(String type, String yearLevel, int payment) throws SQLException {
-		return StudentService.find(RegistrationService.register(form(type, yearLevel), payment).studentID());
+		return StudentService.find(RegistrationService.register(form(type, yearLevel), payment).username());
 	}
 
 	Student regular() throws SQLException {
@@ -101,15 +108,29 @@ abstract class RulesTestBase {
 		PaymentService.pay(id, PaymentService.balance(id).due(), "Test");
 	}
 
+	/** Saves grades as the administrator. The key is the enrolled course's ID. */
+	static void save(Map<Integer, String> grades) throws SQLException {
+		List<GradeChange> changes = new ArrayList<>();
+		for (Map.Entry<Integer, String> grade : grades.entrySet()) {
+			changes.add(new GradeChange(grade.getKey(), Database.read(con -> {
+				try (Statement statement = con.createStatement();
+						ResultSet rs = statement.executeQuery("SELECT grade FROM applicant_courses WHERE applicant_courseid = " + grade.getKey())) {
+					return rs.next() ? rs.getString(1) : null;
+				}
+			}), grade.getValue()));
+		}
+		GradeBook.ADMIN.save(changes);
+	}
+
 	/** A passing grade in every course, so the student can enroll again. */
 	static void passAll(Student student) throws SQLException {
 		for (EnrolledCourse course : EnrollmentService.courses(newest(student).id())) {
-			GradeService.save(Map.of(course.id(), "2.00"));
+			save(Map.of(course.id(), "2.00"));
 		}
 	}
 
 	static Course with(Course c, String time, String room, int slots, boolean offered) {
 		return new Course(c.id(), c.program(), c.code(), c.name(), c.semester(), c.yearLevel(), c.instructor(), c.units(), c.day(),
-				time, room, c.fee(), slots, offered, c.taken());
+				time, room, c.fee(), slots, offered, c.taken(), c.teacherID());
 	}
 }

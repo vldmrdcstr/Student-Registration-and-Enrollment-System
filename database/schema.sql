@@ -20,6 +20,16 @@ CREATE TABLE settings (
 );
 INSERT INTO settings (schoolyear, semester) VALUES ('2024-2025', '1st Semester');
 
+-- Teachers can sign in and enter the grades of their own classes.
+CREATE TABLE teachers (
+    teacherid     SERIAL PRIMARY KEY,
+    username      VARCHAR(30)  NOT NULL UNIQUE CHECK (username = LOWER(username)),
+    name          VARCHAR(100) NOT NULL,          -- what students see on their courses
+    password_hash VARCHAR(255) NOT NULL,
+    newpassword   BOOLEAN NOT NULL DEFAULT TRUE,  -- they must choose their own password first
+    active        BOOLEAN NOT NULL DEFAULT TRUE   -- a closed account cannot sign in
+);
+
 CREATE TABLE courses (
     courseid         SERIAL PRIMARY KEY,
     program          VARCHAR(255) REFERENCES programs (program),
@@ -34,7 +44,8 @@ CREATE TABLE courses (
     room             VARCHAR(100),
     fees             INTEGER,        -- 250 per unit
     enrollmentstatus VARCHAR(100) DEFAULT 'Offered',  -- Offered or Closed
-    slots            INTEGER NOT NULL DEFAULT 40 CHECK (slots > 0)
+    slots            INTEGER NOT NULL DEFAULT 40 CHECK (slots > 0),
+    teacherid        INTEGER REFERENCES teachers (teacherid)  -- while empty, the name in "instructor" is shown
 );
 
 -- The person. What they enroll in each semester is in enrollments.
@@ -91,6 +102,7 @@ CREATE TABLE applicant_courses (
     fee                INTEGER NOT NULL,  -- price when enrolled, so later price changes do not alter old bills
     grade              VARCHAR(4) CHECK (grade IN  -- empty until the grade is in
         ('1.00', '1.25', '1.50', '1.75', '2.00', '2.25', '2.50', '2.75', '3.00', '5.00', 'INC')),
+    gradedby           INTEGER REFERENCES teachers (teacherid),  -- empty if the administrator gave the grade
     CONSTRAINT applicant_courses_once UNIQUE (enrollmentid, courseid)
 );
 

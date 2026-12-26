@@ -10,6 +10,7 @@ import sers.ui.look.Details;
 import sers.ui.look.FlatButton;
 import sers.ui.look.FlatButton.Kind;
 import sers.ui.look.Popup;
+import sers.ui.parts.ListPage;
 import sers.util.Names;
 
 /** Students who paid more than they owe. */
@@ -29,12 +30,12 @@ final class Refunds extends ListPage<Refund> {
 	}
 
 	@Override
-	List<Refund> load() throws SQLException {
+	protected List<Refund> load() throws SQLException {
 		return PaymentService.refunds();
 	}
 
 	@Override
-	void describe(Refund r, Details to) {
+	protected void describe(Refund r, Details to) {
 		to.title(r.student().lastFirst(), r.student().studentID())
 				.row("To give back", Names.money(r.amount())).row("Reason", reason(r)).row("Semester", r.term())
 				.row("Phone", r.student().phone()).row("Email", r.student().email())

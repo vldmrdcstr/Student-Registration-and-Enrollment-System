@@ -9,6 +9,7 @@ import sers.ui.look.Details;
 import sers.ui.look.FlatButton;
 import sers.ui.look.FlatButton.Kind;
 import sers.ui.look.Popup;
+import sers.ui.parts.ListPage;
 
 /** Students who asked to drop a course. */
 final class Drops extends ListPage<DropRequest> {
@@ -22,12 +23,12 @@ final class Drops extends ListPage<DropRequest> {
 	}
 
 	@Override
-	List<DropRequest> load() throws SQLException {
+	protected List<DropRequest> load() throws SQLException {
 		return EnrollmentService.dropRequests();
 	}
 
 	@Override
-	void describe(DropRequest r, Details to) {
+	protected void describe(DropRequest r, Details to) {
 		to.title(r.student().lastFirst(), r.student().studentID())
 				.row("Course", r.course().code() + " " + r.course().name())
 				.row("Year level", r.course().yearLevel()).row("Semester", r.course().semester())

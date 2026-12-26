@@ -90,6 +90,12 @@ public class Details extends Card {
 		return this;
 	}
 
+	/** One of several things of the same kind, such as a course: its name, and more about it below. */
+	public Details item(String name, String below) {
+		rows.add(Stack.down(1, new Para(name, inside(), Theme.strong(15), Theme.TEXT), new Para(below, inside(), Theme.text(14), Theme.MUTED)));
+		return this;
+	}
+
 	public Details note(String text) {
 		rows.add(new Para(text, inside(), Theme.text(14), Theme.MUTED));
 		return this;

@@ -19,7 +19,9 @@ public final class CourseData {
 			+ "AND e.status IN ('Enrolled', 'Course Pending') AND e.schoolyear = ";
 
 	static final String COLUMNS = "c.courseid, c.program AS c_program, c.coursecode, c.coursename, "
-			+ "c.semester AS c_semester, c.yearlvl AS c_yearlvl, c.instructor, c.units, c.dow, c.time, c.room, c.fees, "
+			+ "c.semester AS c_semester, c.yearlvl AS c_yearlvl, "
+			+ "COALESCE((SELECT t.name FROM teachers t WHERE t.teacherid = c.teacherid), NULLIF(TRIM(c.instructor), ''), '"
+			+ Course.TO_BE_ANNOUNCED + "') AS instructor, c.teacherid, c.units, c.dow, c.time, c.room, c.fees, "
 			+ "c.slots, c.enrollmentstatus, " + SEATS_TAKEN + "(SELECT schoolyear FROM settings)) AS taken";
 
 	private CourseData() {
@@ -30,7 +32,7 @@ public final class CourseData {
 				rs.getString("coursename"), rs.getString("c_semester"), rs.getString("c_yearlvl"),
 				rs.getString("instructor"), rs.getInt("units"), rs.getString("dow"), rs.getString("time"),
 				rs.getString("room"), rs.getInt("fees"), rs.getInt("slots"),
-				"Offered".equals(rs.getString("enrollmentstatus")), rs.getInt("taken"));
+				"Offered".equals(rs.getString("enrollmentstatus")), rs.getInt("taken"), rs.getObject("teacherid", Integer.class));
 	}
 
 	public static List<Course> list(Connection con, Filter f, boolean offeredOnly) throws SQLException {
@@ -57,17 +59,37 @@ public final class CourseData {
 
 	public static void insert(Connection con, Course c) throws SQLException {
 		Database.update(con, "INSERT INTO courses (program, coursecode, coursename, semester, yearlvl, instructor, units, "
-				+ "dow, time, room, fees, slots, enrollmentstatus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-				c.program(), c.code(), c.name(), c.semester(), c.yearLevel(), c.instructor(), c.units(), c.day(), c.time(),
-				c.room(), c.fee(), c.slots(), c.offered() ? "Offered" : "Closed");
+				+ "dow, time, room, fees, slots, enrollmentstatus, teacherid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+				+ "CAST(? AS integer))",
+				c.program(), c.code(), c.name(), c.semester(), c.yearLevel(), typedName(c), c.units(), c.day(), c.time(),
+				c.room(), c.fee(), c.slots(), c.offered() ? "Offered" : "Closed", c.teacherID());
 	}
 
+	/** The name to keep for a course whose instructor has no account. */
+	private static String typedName(Course c) {
+		return c.teacherID() != null || c.instructor().equals(Course.TO_BE_ANNOUNCED) ? null : c.instructor();
+	}
+
+	/** Without an account, the typed name is saved. With one, the old typed name stays, in case the teacher is taken off again. */
 	public static void update(Connection con, Course c) throws SQLException {
 		Database.update(con, "UPDATE courses SET program = ?, coursecode = ?, coursename = ?, semester = ?, yearlvl = ?, "
-				+ "instructor = ?, units = ?, dow = ?, time = ?, room = ?, fees = ?, slots = ?, enrollmentstatus = ? "
-				+ "WHERE courseid = ?",
-				c.program(), c.code(), c.name(), c.semester(), c.yearLevel(), c.instructor(), c.units(), c.day(), c.time(),
-				c.room(), c.fee(), c.slots(), c.offered() ? "Offered" : "Closed", c.id());
+				+ "instructor = CASE WHEN CAST(? AS integer) IS NULL THEN ? ELSE instructor END, units = ?, dow = ?, time = ?, room = ?, fees = ?, slots = ?, enrollmentstatus = ?, "
+				+ "teacherid = CAST(? AS integer) WHERE courseid = ?",
+				c.program(), c.code(), c.name(), c.semester(), c.yearLevel(), c.teacherID(), typedName(c), c.units(), c.day(), c.time(),
+				c.room(), c.fee(), c.slots(), c.offered() ? "Offered" : "Closed", c.teacherID(), c.id());
+	}
+
+	/** Courses that need a teacher: open ones, ones with enrolled students, and ones that already have a teacher. */
+	public static List<Course> toTeach(Connection con) throws SQLException {
+		return Database.list(con, "SELECT " + COLUMNS + " FROM courses c WHERE c.enrollmentstatus = 'Offered' OR c.teacherid IS NOT NULL "
+				+ "OR EXISTS (SELECT 1 FROM applicant_courses ac JOIN enrollments e ON e.enrollmentid = ac.enrollmentid "
+				+ "WHERE ac.courseid = c.courseid AND ac.coursestatus <> 'Dropped' AND e.status = 'Enrolled') "
+				+ "ORDER BY c.program, c.yearlvl, c.semester, c.courseid", CourseData::read);
+	}
+
+	/** Null takes the teacher off the course. */
+	public static void setTeacher(Connection con, int courseID, Integer teacherID) throws SQLException {
+		Database.update(con, "UPDATE courses SET teacherid = CAST(? AS integer) WHERE courseid = ?", teacherID, courseID);
 	}
 
 	/** True if another course already has this code in the same program, year level and semester. */

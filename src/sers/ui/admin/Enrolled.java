@@ -12,6 +12,7 @@ import sers.ui.look.Choice;
 import sers.ui.look.Details;
 import sers.ui.look.FlatButton;
 import sers.ui.look.FlatButton.Kind;
+import sers.ui.parts.ListPage;
 import sers.util.Names;
 
 /** Students who are enrolled, and the courses they take. */
@@ -39,12 +40,12 @@ final class Enrolled extends ListPage<EnrollmentRow> {
 	}
 
 	@Override
-	List<EnrollmentRow> load() throws SQLException {
+	protected List<EnrollmentRow> load() throws SQLException {
 		return EnrollmentService.list(Enrollment.ENROLLED, new Filter(chosen(program), chosen(year), chosen(semester), null));
 	}
 
 	@Override
-	void describe(EnrollmentRow r, Details to) {
+	protected void describe(EnrollmentRow r, Details to) {
 		FullForm.student(r, to);
 		FullForm.payment(r, to);
 		to.link(new FlatButton("See the full application", Kind.LINK, () -> FullForm.show(window, r)));

@@ -232,6 +232,14 @@ public final class ListTable<T> extends JTable {
 		return String.valueOf(value).toLowerCase(Locale.ENGLISH).contains(wanted);
 	}
 
+	/** Selects the item with this identity, if it is on the list, and scrolls to it. */
+	public void choose(Object id) {
+		items.stream().filter(item -> Objects.equals(identity.apply(item), id)).findFirst().ifPresent(item -> {
+			select(item, 0);
+			scrollRectToVisible(getCellRect(getSelectedRow(), 0, true));
+		});
+	}
+
 	private void select(T item, int otherwise) {
 		int row = -1;
 		for (int i = 0; item != null && i < items.size() && row < 0; i++) {

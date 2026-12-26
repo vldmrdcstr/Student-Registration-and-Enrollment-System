@@ -24,6 +24,7 @@ import sers.ui.look.Scroll;
 import sers.ui.look.Stack;
 import sers.ui.look.TextBox;
 import sers.ui.look.Theme;
+import sers.ui.parts.Page;
 import sers.util.Checks;
 
 /** The semester that is open for enrollment, and its dates. */

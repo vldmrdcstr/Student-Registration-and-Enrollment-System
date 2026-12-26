@@ -13,6 +13,8 @@ import sers.ui.look.Choice;
 import sers.ui.look.Details;
 import sers.ui.look.FlatButton;
 import sers.ui.look.FlatButton.Kind;
+import sers.ui.parts.ListPage;
+import sers.ui.parts.Page;
 import sers.util.Names;
 
 /** Irregular students who were accepted and still need courses: first the list, then one student's courses. */
@@ -92,12 +94,12 @@ final class Irregular extends Page {
 		}
 
 		@Override
-		List<EnrollmentRow> load() throws SQLException {
+		protected List<EnrollmentRow> load() throws SQLException {
 			return EnrollmentService.list(Enrollment.COURSE_PENDING, new Filter(chosen(program), chosen(year), chosen(semester), null));
 		}
 
 		@Override
-		void describe(EnrollmentRow r, Details to) {
+		protected void describe(EnrollmentRow r, Details to) {
 			FullForm.student(r, to);
 			to.row("Paid", Names.money(r.balance().paid()));
 			window.attempt(() -> {

@@ -7,8 +7,10 @@ It is written in Java with Swing and stores its data in PostgreSQL.
 and fees, pay in parts, see their payment history, edit their profile, ask to drop a course, and reset their
 password by email. The timetable and the certificate can be printed.
 
+**Teachers** can see their timetable and their students, and enter the grades of their own classes.
+
 **The administrator** can open and close enrollment, accept or reject applicants, manage courses, their slots and
-prerequisites, enter grades, choose courses for irregular students, approve drop requests, and record refunds.
+prerequisites, give teachers accounts and courses, enter grades, choose courses for irregular students, approve drop requests, and record refunds.
 
 ## What you need
 
@@ -37,6 +39,7 @@ Choose **one** of these.
    3. `database/upgrade_3_grades.sql`: adds grades and prerequisites.
    4. `database/upgrade_4_split_courses.sql`: gives each semester its own courses. The original list had every course in
       both semesters. Skip it if you already changed the course list yourself.
+   5. `database/upgrade_5_teachers.sql`: adds teacher accounts.
 
 The upgrades keep your students, courses and payments. Old student passwords still work, and each one is
 replaced by a secure hash the first time that student signs in. After an upgrade, use only the newest version of
@@ -54,9 +57,10 @@ anywhere else in the project.
 2. Open `src/sers/App.java`, right-click, and choose **Run As > Java Application**.
 3. The first time, the app asks you to choose the administrator password. The username is `admin`.
 4. Sign in as `admin` and open **Settings** to set the school year, semester and dates.
+5. Open **Teachers** to give your teachers accounts, if you want them to enter their own grades.
 
 Every window opens full screen and fits any size from about 1024 x 700. In a small window the menu on the left only
-shows icons. **F5** reads the page again. On the administrator's lists, click a column's name to sort by it, and press
+shows icons. **F5** reads the page again. On the lists, click a column's name to sort by it, and press
 **Ctrl+F** to search.
 
 If Windows complains that a path is too long, move the project to a shorter folder such as `C:\Projects\SERS`.
@@ -77,7 +81,7 @@ If Windows complains that a path is too long, move the project to a shorter fold
 
 ### Grades and prerequisites
 
-- The administrator enters grades under **Grades**, one class at a time. The scale is 1.00 (highest) to 3.00
+- Grades are entered under **Grades**, one class at a time. The scale is 1.00 (highest) to 3.00
   (lowest pass) in steps of 0.25, 5.00 (failed) and INC (incomplete). To use another scale, change
   `src/sers/model/Grades.java` and the grade check in the database.
 - The general weighted average counts every grade with a number, weighted by units. A failed try still counts after
@@ -92,6 +96,18 @@ If Windows complains that a path is too long, move the project to a shorter fold
 - Students move up one year after a 2nd semester, or earlier if they passed everything in their year.
   4th year students can keep enrolling until they have passed everything.
 
+### Teachers
+
+- The administrator adds teachers under **Teachers**. The password is shown once, and teachers have to choose their own
+  one the first time they sign in. If they forget it, the administrator gives them a new one.
+- Every course has one instructor. Until it is given to an account, it keeps showing the name that was typed before.
+  When a new account has the same name, the app offers to give it those courses.
+- Teachers only see and grade the classes of their own courses. The administrator can see and correct every grade.
+- When a course gets another teacher, classes that already have all their grades stay with the teacher who gave them.
+  The other classes go to the new teacher.
+- If two people have the same class open, neither can overwrite a grade the other just changed without seeing it first.
+- A closed account cannot sign in. Its courses and grades stay as they are, and it can be opened again.
+
 ## How the code is organised
 
 Each layer only uses the ones below it.
@@ -100,10 +116,11 @@ Each layer only uses the ones below it.
 | --- | --- |
 | `ui` | The screens. They show things and pass on clicks. No rules, no SQL. |
 | `ui/admin` | The administrator's window, with one class for each page |
+| `ui/teacher` | The teacher's window, with one class for each page |
 | `ui/student` | The student's window, with one class for each page |
 | `ui/apply` | The application form, with one class for each step |
 | `ui/look` | Colours, fonts, buttons, form fields, lists and layouts |
-| `ui/parts` | What several windows share: the window with a menu, printing, the summary of an application |
+| `ui/parts` | What several windows share: the window with a menu, lists, the grades page, the timetable, printing |
 | `service` | The rules: who may enroll, drop or pay. No windows, no SQL. |
 | `data` | The only place with SQL |
 | `model` | Plain objects such as `Student`, `Course` and `Enrollment` |
@@ -127,7 +144,8 @@ The enrollment rule tests **delete all students**, so they are skipped unless th
 ## Known limits
 
 - Changing a grade later does not undo an enrollment that was already approved.
-- Only the administrator can enter grades; there are no teacher accounts.
+- Teacher accounts have no email address, so teachers cannot reset their password themselves.
+- The app remembers which teacher gave a grade, but not what the grade was before.
 - There is no waiting list, leave of absence or full withdrawal.
 - An irregular student's courses cannot be added to after **Finish and enroll** is pressed.
 - Payments are only recorded; no real money is processed.

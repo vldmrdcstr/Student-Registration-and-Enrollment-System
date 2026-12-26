@@ -15,7 +15,7 @@ class AcademicRecordTest {
 	private static final Map<String, List<String>> NEEDS = Map.of("C", List.of("A", "B"));
 
 	private static Course course(String code, String year, String semester) {
-		return new Course(code.hashCode(), "P", code, "Name", semester, year, "Someone", 3, "Monday", "", "", 750, 40, true, 0);
+		return new Course(code.hashCode(), "P", code, "Name", semester, year, "Someone", 3, "Monday", "", "", 750, 40, true, 0, null);
 	}
 
 	private static EnrolledCourse took(Course course, String grade) {
@@ -36,7 +36,7 @@ class AcademicRecordTest {
 
 	@Test
 	void theAverageIsWeightedByUnitsAndSkipsWhatHasNoNumber() {
-		Course big = new Course(9, "P", "BIG", "Name", FIRST, "1st Year", "Someone", 6, "Monday", "", "", 750, 40, true, 0);
+		Course big = new Course(9, "P", "BIG", "Name", FIRST, "1st Year", "Someone", 6, "Monday", "", "", 750, 40, true, 0, null);
 		EnrolledCourse dropped = new EnrolledCourse(1, A, 750, EnrolledCourse.DROPPED, "x", "5.00");
 		assertEquals("1.67", Grades.average(List.of(took(A, "1.00"), took(big, "2.00"), took(B, "INC"), took(C, null), dropped)));
 		assertEquals("-", Grades.average(List.of(took(A, null))));
@@ -60,7 +60,7 @@ class AcademicRecordTest {
 
 	@Test
 	void aCourseCountsWhereItIsStillOffered() {
-		Course closed = new Course(7, "P", "B", "Name", FIRST, "1st Year", "Someone", 3, "Monday", "", "", 750, 40, false, 0);
+		Course closed = new Course(7, "P", "B", "Name", FIRST, "1st Year", "Someone", 3, "Monday", "", "", 750, 40, false, 0, null);
 		assertEquals(B, Course.firstOffered(List.of(closed, B)).get("B"));
 		assertEquals(B, Course.firstOffered(List.of(B, closed)).get("B"));
 		assertEquals(closed, Course.firstOffered(List.of(closed)).get("B"));

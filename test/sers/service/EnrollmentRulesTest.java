@@ -62,7 +62,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 		samePerson.put("lname", first.get("lname").toLowerCase());
 		refused("birthday", () -> RegistrationService.register(samePerson, 0));
 
-		EnrollmentService.reject(newest(StudentService.find(login.studentID())).id(), "Missing papers");
+		EnrollmentService.reject(newest(StudentService.find(login.username())).id(), "Missing papers");
 		RegistrationService.register(first, 0); // but a rejected person may try again
 	}
 
@@ -115,7 +115,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 		assertNull(EnrollmentService.list(Enrollment.PENDING, ALL).get(0).enrollment().note(), "the reason is gone too");
 
 		EnrollmentService.accept(id);
-		GradeService.save(Map.of(EnrollmentService.courses(id).get(0).id(), "2.00"));
+		save(Map.of(EnrollmentService.courses(id).get(0).id(), "2.00"));
 		refused("no longer be undone", () -> EnrollmentService.undoDecision(id));
 	}
 
@@ -144,7 +144,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 		assertEquals(1, OverviewService.waiting().drops());
 		EnrollmentService.decideDrop(EnrollmentService.dropRequests().get(0), true);
 		for (EnrolledCourse course : courses.subList(1, courses.size())) {
-			GradeService.save(Map.of(course.id(), "2.00"));
+			save(Map.of(course.id(), "2.00"));
 		}
 		assertEquals(0, OverviewService.waiting().classes(), "a dropped course needs no grade");
 	}
@@ -367,14 +367,14 @@ class EnrollmentRulesTest extends RulesTestBase {
 		refused("Time must look like", () -> CourseService.check(with(c, "8 to 10", c.room(), 40, true)));
 		refused("Slots", () -> CourseService.check(with(c, c.time(), c.room(), 0, true)));
 		refused("already exists", () -> CourseService.check(new Course(0, c.program(), "bsit101", "Copy", c.semester(), c.yearLevel(),
-				"Someone", 3, "Saturday", "08:00 AM - 10:00 AM", "999", 750, 40, true, 0)));
+				"Someone", 3, "Saturday", "08:00 AM - 10:00 AM", "999", 750, 40, true, 0, null)));
 		assertEquals("01:00 PM - 02:30 PM", CourseService.check(with(c, "1:00pm-2:30pm", c.room(), 40, true)).time());
 
 		enrolled(YEAR1);
 		enrolled(YEAR1);
 		refused("2 students", () -> CourseService.check(with(c, c.time(), c.room(), 1, true)));
 		refused("cannot change", () -> CourseService.check(new Course(c.id(), c.program(), c.code(), c.name(), Term.SECOND, "2nd Year",
-				c.instructor(), c.units(), c.day(), c.time(), c.room(), c.fee(), 40, true, 0)));
+				c.instructor(), c.units(), c.day(), c.time(), c.room(), c.fee(), 40, true, 0, null)));
 	}
 
 	@Test
@@ -383,7 +383,7 @@ class EnrollmentRulesTest extends RulesTestBase {
 		Course a = course("BSIT101", Term.FIRST), b = course("BSIT106", Term.FIRST);
 		assertEquals(List.of(), CourseService.warnings(a), "saving without changing the schedule is quiet");
 		Course moved = new Course(a.id(), a.program(), a.code(), a.name(), a.semester(), a.yearLevel(), b.instructor(), a.units(),
-				b.day(), b.time(), b.room(), a.fee(), a.slots(), true, 0);
+				b.day(), b.time(), b.room(), a.fee(), a.slots(), true, 0, null);
 		String warnings = String.join("\n", CourseService.warnings(moved));
 		for (String expected : List.of("Room " + b.room(), b.instructor() + " is teaching", "The same students", "1 student(s)")) {
 			assertTrue(warnings.contains(expected), expected + " missing from:\n" + warnings);

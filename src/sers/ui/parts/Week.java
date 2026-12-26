@@ -1,4 +1,4 @@
-package sers.ui.student;
+package sers.ui.parts;
 
 import java.awt.Color;
 import java.awt.Dimension;
@@ -21,13 +21,15 @@ import javax.swing.ToolTipManager;
 
 import sers.model.Course;
 import sers.model.TimeSlot;
+import sers.ui.look.Para;
 import sers.ui.look.Theme;
 
 /** A timetable: one column for each day, and the classes as blocks in it. */
-final class Week extends JPanel {
+public final class Week extends JPanel {
 
 	private static final List<String> DAYS = List.of("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday");
 	private static final int HEAD = 34, HOUR = 62, HOURS_WIDTH = 54, GAP = 3;
+	private static final int NOTE = 600; // width of the notes, until the window says how wide they really are
 
 	/** Classes at the same time share the width of the day: this one is number "lane" of "lanes". */
 	private record Block(Course course, TimeSlot slot, int day, int lane, int lanes) {
@@ -38,7 +40,7 @@ final class Week extends JPanel {
 	private int days = 5; // the weekend is only shown if there are classes on it
 	private int first = 8, last = 12; // the hours on the left
 
-	Week(List<Course> courses) {
+	public Week(List<Course> courses) {
 		super(null);
 		setOpaque(false);
 		Map<Integer, List<Course>> byDay = new TreeMap<>();
@@ -97,18 +99,25 @@ final class Week extends JPanel {
 		}
 	}
 
-	/** Courses without a real day and time. */
-	List<Course> unplaced() {
-		return unplaced;
-	}
-
 	/** Classes that share a box with another one, in full because their boxes are narrow. Empty if there are none. */
-	String sameTime() {
+	private String sameTime() {
 		return blocks.stream().filter(b -> b.lanes() > 1).map(b -> b.course().name() + " (" + DAYS.get(b.day()) + ", " + shortTime(b.slot())
 				+ ", " + b.course().room() + ")").collect(Collectors.joining(", "));
 	}
 
-	boolean isEmpty() {
+	/** Adds what the timetable cannot show well. "whom" can fix it, such as "the registrar". */
+	public void addNotes(JPanel parts, String whom) {
+		if (!sameTime().isEmpty()) {
+			parts.add(new Para("Some of your classes are at the same time: " + sameTime() + ". Please ask " + whom + " what to do.", NOTE,
+					Theme.text(14), Theme.BAD));
+		}
+		if (!unplaced.isEmpty()) {
+			parts.add(new Para("Without a day and time yet: " + unplaced.stream().map(c -> c.code() + " " + c.name())
+					.collect(Collectors.joining(", ")) + ".", NOTE, Theme.text(14), Theme.MUTED));
+		}
+	}
+
+	public boolean isEmpty() {
 		return blocks.isEmpty();
 	}
 

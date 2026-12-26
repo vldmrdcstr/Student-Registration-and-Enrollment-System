@@ -45,6 +45,9 @@ public final class CourseService {
 				throw new RuleException(c.code() + " already exists for this program, year level and semester.");
 			}
 			Course old = CourseData.find(con, c.id());
+			if (c.teacherID() != null && (old == null || !c.teacherID().equals(old.teacherID()))) {
+				TeacherService.active(con, c.teacherID());
+			}
 			if (old != null) {
 				if (c.slots() < old.taken()) {
 					throw new RuleException(old.taken() + " students are already in this course, so it needs at least that many slots.");
@@ -60,7 +63,7 @@ public final class CourseService {
 		});
 		String code = Database.read(con -> CourseData.spelling(con, c.program(), c.code().trim(), c.id()));
 		return new Course(c.id(), c.program(), code, c.name().trim(), c.semester(), c.yearLevel(), c.instructor().trim(),
-				c.units(), c.day(), time.time(), c.room().trim(), c.fee(), c.slots(), c.offered(), c.taken());
+				c.units(), c.day(), time.time(), c.room().trim(), c.fee(), c.slots(), c.offered(), c.taken(), c.teacherID());
 	}
 
 	/** Things that are probably mistakes but can be right, such as two programs sharing one class. */
@@ -69,7 +72,7 @@ public final class CourseService {
 			List<String> warnings = new ArrayList<>();
 			Course old = CourseData.find(con, c.id());
 			if (old != null && old.semester().equals(c.semester()) && old.day().equals(c.day()) && old.room().equals(c.room())
-					&& old.instructor().equals(c.instructor()) && c.timeSlot().equals(old.timeSlot())) {
+					&& (old.sameInstructor(c) || old.instructor().equals(c.instructor())) && c.timeSlot().equals(old.timeSlot())) {
 				return warnings; // the schedule did not change
 			}
 			for (Course other : CourseData.list(con, new Filter(null, null, c.semester(), null), true)) {
@@ -80,7 +83,7 @@ public final class CourseService {
 				if (other.room().equalsIgnoreCase(c.room())) {
 					warnings.add("Room " + c.room() + " is used by " + when);
 				}
-				if (other.instructor().equalsIgnoreCase(c.instructor())) {
+				if (other.sameInstructor(c)) {
 					warnings.add(c.instructor() + " is teaching " + when);
 				}
 				if (other.program().equals(c.program()) && other.yearLevel().equals(c.yearLevel())) {

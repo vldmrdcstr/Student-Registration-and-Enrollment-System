@@ -21,7 +21,7 @@ final class Emails {
 	}
 
 	static String text(Login login) {
-		return "STUDENT ID: " + login.studentID() + "\nPASSWORD: " + login.password();
+		return "STUDENT ID: " + login.username() + "\nPASSWORD: " + login.password();
 	}
 
 	static void passwordCode(String to, String code) throws MessagingException {

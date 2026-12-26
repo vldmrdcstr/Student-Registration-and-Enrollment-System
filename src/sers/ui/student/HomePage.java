@@ -3,7 +3,6 @@ package sers.ui.student;
 import java.awt.Component;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import javax.swing.JPanel;
 
@@ -23,6 +22,7 @@ import sers.ui.look.Para;
 import sers.ui.look.Stack;
 import sers.ui.look.Theme;
 import sers.ui.parts.Paper;
+import sers.ui.parts.Week;
 import sers.util.Names;
 
 /** The timetable, the fees, and what a student can do next. */
@@ -95,20 +95,8 @@ final class HomePage extends Page {
 		if (!week.isEmpty()) {
 			parts.add(week);
 		}
-		notes(week, parts);
+		week.addNotes(parts, "the registrar");
 		return Card.down(0, parts);
-	}
-
-	/** What the timetable cannot show well. */
-	private static void notes(Week week, JPanel parts) {
-		if (!week.sameTime().isEmpty()) {
-			parts.add(new Para("Some of your classes are at the same time: " + week.sameTime() + ". Please ask the registrar what to do.", WIDTH,
-					Theme.text(14), Theme.BAD));
-		}
-		if (!week.unplaced().isEmpty()) {
-			parts.add(new Para("Without a day and time yet: " + week.unplaced().stream().map(c -> c.code() + " " + c.name())
-					.collect(Collectors.joining(", ")) + ".", WIDTH, Theme.text(14), Theme.MUTED));
-		}
 	}
 
 	private void print(String place, List<Course> courses) {
@@ -116,7 +104,7 @@ final class HomePage extends Page {
 		JPanel sheet = Stack.down(18, Stack.down(4, Theme.label("Class schedule, " + window.enrollment().term(), Theme.title(24), Theme.BROWN),
 				Theme.label(window.student().lastFirst() + " (" + window.student().studentID() + ")", Theme.strong(16), Theme.TEXT),
 				Theme.label(place, Theme.text(14), Theme.MUTED)), week);
-		notes(week, sheet);
+		week.addNotes(sheet, "the registrar");
 		Paper.print(window, "Class schedule", sheet);
 	}
 

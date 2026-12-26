@@ -20,6 +20,7 @@ import sers.ui.look.FlatButton.Kind;
 import sers.ui.look.Popup;
 import sers.ui.look.Stack;
 import sers.ui.look.Theme;
+import sers.ui.parts.ListPage;
 import sers.util.Names;
 
 /** Where the administrator chooses the courses of one irregular student. */
@@ -62,7 +63,7 @@ final class Picker extends ListPage<CourseChoice> {
 	}
 
 	@Override
-	List<CourseChoice> load() throws SQLException {
+	protected List<CourseChoice> load() throws SQLException {
 		mostUnits = SettingsService.current().maxUnits();
 		mine = EnrollmentService.courses(student.enrollment().id());
 		finish.setEnabled(!mine.isEmpty());
@@ -85,7 +86,7 @@ final class Picker extends ListPage<CourseChoice> {
 	}
 
 	@Override
-	void describe(CourseChoice c, Details to) {
+	protected void describe(CourseChoice c, Details to) {
 		Course course = c.course();
 		boolean added = has(course);
 		to.title(course.name(), course.code()).row("Instructor", course.instructor()).row("Room", course.room())

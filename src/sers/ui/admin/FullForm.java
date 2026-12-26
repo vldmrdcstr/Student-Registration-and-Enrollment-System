@@ -9,6 +9,7 @@ import sers.service.StudentService;
 import sers.ui.look.Details;
 import sers.ui.look.Popup;
 import sers.ui.parts.ApplicantSummary;
+import sers.ui.parts.MenuWindow;
 import sers.util.Names;
 
 /** Shows what a student wrote in the application form. */
@@ -40,7 +41,7 @@ final class FullForm {
 		}
 	}
 
-	static void show(AdminWindow window, EnrollmentRow r) {
+	static void show(MenuWindow window, EnrollmentRow r) {
 		window.attempt(() -> {
 			Map<String, String> a = StudentService.details(r.enrollment().id());
 			Details form = new Details(560) {

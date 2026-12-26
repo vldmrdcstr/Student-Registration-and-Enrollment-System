@@ -1,4 +1,4 @@
-package sers.ui.admin;
+package sers.ui.parts;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -17,20 +17,20 @@ import sers.ui.look.Stack;
 import sers.ui.look.TextBox;
 
 /** A page with a searchable list, and the details of the selected item next to it. */
-abstract class ListPage<T> extends Page {
+public abstract class ListPage<T> extends Page {
 
 	private static final int WIDE = 330, NARROW = 296;
 
-	final ListTable<T> list;
-	final TextBox search;
-	final Details details = new Details(WIDE);
+	public final ListTable<T> list;
+	public final TextBox search;
+	protected final Details details = new Details(WIDE);
 	private final ListCard card;
 	private final JPanel tools = Stack.across(12);
 	private final List<Choice<String>> filters;
 	private boolean clearing;
 
 	/** The first text is the hint in the search box; the other two are shown when the list is empty. */
-	ListPage(AdminWindow window, Function<T, Object> identity, String hint, String nothing, String nothingHint, List<Choice<String>> filters) {
+	protected ListPage(MenuWindow window, Function<T, Object> identity, String hint, String nothing, String nothingHint, List<Choice<String>> filters) {
 		super(window);
 		this.filters = filters;
 		list = new ListTable<>(identity);
@@ -58,15 +58,29 @@ abstract class ListPage<T> extends Page {
 	}
 
 	/** Reads the items that match the filters. */
-	abstract List<T> load() throws SQLException;
+	protected abstract List<T> load() throws SQLException;
 
 	/** Fills in the details of the selected item, which is never null. */
-	abstract void describe(T item, Details to);
+	protected abstract void describe(T item, Details to);
 
-	/** Puts a button at the right end of the row with the search box. */
-	final void tool(Component button) {
+	/** Puts something at the right end of the row with the search box. */
+	protected final void tool(Component... parts) {
 		Stack.space(tools);
-		tools.add(button);
+		for (Component part : parts) {
+			tools.add(part);
+		}
+	}
+
+	/** Gives a filter other items after its first one. The chosen item stays chosen if it is still there. */
+	protected final void refill(Choice<String> filter, List<String> items) {
+		String before = filter.chosen();
+		clearing = true;
+		while (filter.getItemCount() > 1) {
+			filter.removeItemAt(1);
+		}
+		items.forEach(filter::addItem);
+		filter.setSelectedItem(items.contains(before) ? before : "");
+		clearing = false;
 	}
 
 	@Override

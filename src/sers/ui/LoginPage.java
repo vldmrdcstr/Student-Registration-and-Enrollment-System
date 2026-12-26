@@ -16,6 +16,7 @@ import javax.swing.JPanel;
 
 import sers.model.Settings;
 import sers.model.Student;
+import sers.model.Teacher;
 import sers.service.LoginService;
 import sers.service.PasswordReset;
 import sers.service.Passwords;
@@ -37,6 +38,7 @@ import sers.ui.look.Theme;
 import sers.ui.look.Windows;
 import sers.ui.look.Work;
 import sers.ui.student.StudentWindow;
+import sers.ui.teacher.TeacherWindow;
 
 /**
  * The first window: signing in, a forgotten password, and the way to the application form. Anything that can take a
@@ -153,7 +155,8 @@ public class LoginPage extends JFrame {
 
 	private JComponent forgotForm() {
 		return Stack.down(18, Theme.label("Forgot password", Theme.title(32), Theme.BROWN),
-				new Para("Type your student ID. We will email you a 5-digit code to choose a new password.", WIDTH, Theme.text(15), Theme.MUTED),
+				new Para("Type your student ID. We will email you a 5-digit code to choose a new password. "
+						+ "Teachers get a new password from the administrator.", WIDTH, Theme.text(15), Theme.MUTED),
 				Stack.down(5, label("Student ID", resetID), resetID, resetProblem), sendCode, back());
 	}
 
@@ -242,12 +245,19 @@ public class LoginPage extends JFrame {
 			(user.isEmpty() ? username : password).requestFocusInWindow();
 			return;
 		}
-		record Found(boolean admin, Student student) {
+		record Found(boolean admin, Teacher teacher, Student student) {
 		}
-		Work.run(signIn, "Signing in...", signInProblem, () -> LoginService.isAdmin(user, typed) ? new Found(true, null)
-				: new Found(false, LoginService.signIn(user, typed)), found -> {
+		Work.run(signIn, "Signing in...", signInProblem, () -> {
+			if (LoginService.isAdmin(user, typed)) {
+				return new Found(true, null, null);
+			}
+			Teacher teacher = LoginService.signInTeacher(user, typed);
+			return new Found(false, teacher, teacher == null ? LoginService.signIn(user, typed) : null);
+		}, found -> {
 					if (found.admin()) {
 						AdminWindow.open(this);
+					} else if (found.teacher() != null) {
+						openTeacher(found.teacher());
 					} else if (found.student() != null) {
 						openStudent(found.student());
 					} else {
@@ -257,6 +267,18 @@ public class LoginPage extends JFrame {
 						signInProblem.say("That username and password do not match.");
 					}
 				});
+	}
+
+	/** With a password from the administrator, the teacher has to choose their own one first. */
+	private void openTeacher(Teacher teacher) {
+		if (!teacher.newPassword()) {
+			TeacherWindow.open(this, teacher);
+			return;
+		}
+		askPassword("Welcome", "Choose your own password. Only you should know it.", typed -> {
+			LoginService.chooseTeacherPassword(teacher.id(), typed);
+			return teacher.username();
+		});
 	}
 
 	private void openStudent(Student student) {

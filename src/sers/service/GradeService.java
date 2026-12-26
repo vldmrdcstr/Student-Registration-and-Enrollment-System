@@ -4,7 +4,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import sers.data.CourseData;
 import sers.data.Database;
@@ -12,48 +11,15 @@ import sers.data.EnrollmentData;
 import sers.data.GradeData;
 import sers.data.PrerequisiteData;
 import sers.model.AcademicRecord;
-import sers.model.ClassList;
-import sers.model.ClassMember;
 import sers.model.Enrollment;
 import sers.model.Filter;
-import sers.model.Grades;
 import sers.model.Term;
 import sers.model.TermGrades;
 
-/** Entering grades, and what they mean for a student. */
+/** What grades mean for a student. Entering them is in GradeBook. */
 public final class GradeService {
 
 	private GradeService() {
-	}
-
-	/** Semesters that have enrolled students, newest first. */
-	public static List<Term> terms() throws SQLException {
-		return Database.read(GradeData::terms);
-	}
-
-	public static List<ClassList> classes(Term term) throws SQLException {
-		return Database.read(con -> GradeData.classes(con, term));
-	}
-
-	public static List<ClassMember> members(int courseID, Term term) throws SQLException {
-		return Database.read(con -> GradeData.members(con, courseID, term));
-	}
-
-	/** Saves all of these grades or none. The key is the class member's enrolledCourseID; an empty grade removes it. */
-	public static void save(Map<Integer, String> grades) throws SQLException {
-		Database.inTransaction(con -> {
-			for (Map.Entry<Integer, String> entry : grades.entrySet()) {
-				String grade = entry.getValue().isBlank() ? null : entry.getValue().trim();
-				if (grade != null && !Grades.ALL.contains(grade)) {
-					throw new RuleException(grade + " is not a grade. Please use " + String.join(", ", Grades.ALL) + ".");
-				}
-				if (GradeData.save(con, entry.getKey(), grade) == 0) {
-					throw new RuleException("Nothing was saved, because a student in this class dropped it or asked to. "
-							+ "Please check Drop Requests first.");
-				}
-			}
-			return null;
-		});
 	}
 
 	/** A student's courses and grades in every semester they were enrolled, newest first. */

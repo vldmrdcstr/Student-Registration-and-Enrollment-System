@@ -15,6 +15,7 @@ import sers.ui.look.Popup;
 import sers.ui.look.Stack;
 import sers.ui.look.TextBox;
 import sers.ui.look.Theme;
+import sers.ui.parts.ListPage;
 import sers.util.Names;
 
 /** New and returning students who wait to be accepted or rejected. */
@@ -44,12 +45,12 @@ final class Applicants extends ListPage<EnrollmentRow> {
 	}
 
 	@Override
-	List<EnrollmentRow> load() throws SQLException {
+	protected List<EnrollmentRow> load() throws SQLException {
 		return EnrollmentService.list(Enrollment.PENDING, new Filter(chosen(program), chosen(year), chosen(semester), chosen(type)));
 	}
 
 	@Override
-	void describe(EnrollmentRow r, Details to) {
+	protected void describe(EnrollmentRow r, Details to) {
 		FullForm.student(r, to);
 		FullForm.payment(r, to);
 		to.link(new FlatButton("See the full application", Kind.LINK, () -> FullForm.show(window, r)));

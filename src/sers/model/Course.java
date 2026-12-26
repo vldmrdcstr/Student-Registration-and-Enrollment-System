@@ -6,10 +6,15 @@ import java.util.Map;
 
 import sers.util.Names;
 
-/** A course and its class schedule. "taken" is how many students have a seat this school year. */
+/**
+ * A course and its class schedule. "taken" is how many students have a seat this school year. "teacherID" is the
+ * instructor's account, or null if there is none; "instructor" is always the name to show.
+ */
 public record Course(int id, String program, String code, String name, String semester, String yearLevel,
 		String instructor, int units, String day, String time, String room, int fee, int slots, boolean offered,
-		int taken) {
+		int taken, Integer teacherID) {
+
+	public static final String TO_BE_ANNOUNCED = "To be announced";
 
 	public String schedule() {
 		return day + " - (" + time + " " + room + ")";
@@ -17,6 +22,14 @@ public record Course(int id, String program, String code, String name, String se
 
 	public TimeSlot timeSlot() {
 		return TimeSlot.parse(day, time);
+	}
+
+	/** Compares the accounts, or the names if one of the two has no account. */
+	public boolean sameInstructor(Course other) {
+		if (teacherID != null && other.teacherID != null) {
+			return teacherID.equals(other.teacherID);
+		}
+		return instructor.equalsIgnoreCase(other.instructor) && !instructor.equals(TO_BE_ANNOUNCED);
 	}
 
 	public boolean isFull() {
