@@ -1,3 +1,7 @@
+package sers.ui.parts;
+
+import sers.data.Database;
+
 import java.sql.SQLException;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -9,13 +13,13 @@ import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 /** Fills, searches and reads the tables on every screen. */
-final class Tables {
+public final class Tables {
 
 	private Tables() {
 	}
 
 	/** Replaces the table's rows with the query result, one database column per table column. */
-	static void fill(JTable table, String sql, List<?> params, String... columns) throws SQLException {
+	public static void fill(JTable table, String sql, List<?> params, String... columns) throws SQLException {
 		DefaultTableModel model = (DefaultTableModel) table.getModel();
 		Database.query(sql, rs -> {
 			model.setRowCount(0);
@@ -35,7 +39,7 @@ final class Tables {
 	}
 
 	/** Keeps a column's data (such as a hidden ID) but does not show it. */
-	static void hide(JTable table, int... columns) {
+	public static void hide(JTable table, int... columns) {
 		for (int column : columns) {
 			TableColumn tableColumn = table.getColumnModel().getColumn(column);
 			tableColumn.setMinWidth(0);
@@ -44,7 +48,7 @@ final class Tables {
 		}
 	}
 
-	static void fitColumns(JTable table) {
+	public static void fitColumns(JTable table) {
 		for (int column = 0; column < table.getColumnCount(); column++) {
 			int longest = 0;
 			for (int row = 0; row < table.getRowCount(); row++) {
@@ -56,7 +60,7 @@ final class Tables {
 	}
 
 	/** Shows only rows containing the text, in any column and any letter case. */
-	static void search(JTable table, String text) {
+	public static void search(JTable table, String text) {
 		TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>((DefaultTableModel) table.getModel());
 		table.setRowSorter(sorter);
 		if (!text.isBlank()) {
@@ -64,12 +68,12 @@ final class Tables {
 		}
 	}
 
-	static boolean hasSelection(JTable table) {
+	public static boolean hasSelection(JTable table) {
 		return table.getSelectedRow() != -1;
 	}
 
 	/** Reads a cell of the selected row. Still correct while a search is hiding some rows. */
-	static String selected(JTable table, int column) {
+	public static String selected(JTable table, int column) {
 		int row = table.convertRowIndexToModel(table.getSelectedRow());
 		Object value = table.getModel().getValueAt(row, column);
 		return value == null ? "" : value.toString();

@@ -1,7 +1,11 @@
+package sers.ui.parts;
+
+import sers.util.Names;
+
 import java.util.Map;
 
 /** Builds the applicant details page shown to the student before submitting and to the admin on View. */
-final class ApplicantSummary {
+public final class ApplicantSummary {
 
 	private static final String INDENT = "&nbsp;&nbsp;&nbsp;&nbsp;";
 	private static final String LINE = "<p>-------------------------------------------------------------------------------------------------------</p>";
@@ -10,7 +14,7 @@ final class ApplicantSummary {
 	}
 
 	/** The map uses the column names of the Applicants table, in lower case. */
-	static String toHtml(Map<String, String> a, int fontSize) {
+	public static String toHtml(Map<String, String> a, int fontSize) {
 		return "<html><head><style> body { font-size: " + fontSize + "px; }</style></head><body>"
 				+ LINE + heading("PERSONAL INFORMATION")
 				+ row("Name", Names.lastFirst(a.get("lname"), a.get("fname"), a.get("mname")))

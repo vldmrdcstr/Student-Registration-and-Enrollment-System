@@ -1,3 +1,5 @@
+package sers.service;
+
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -8,9 +10,9 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
 /** Turns passwords into salted hashes, so nobody reading the database can see them. */
-final class Passwords {
+public final class Passwords {
 
-	static final int MIN_LENGTH = 8;
+	public static final int MIN_LENGTH = 8;
 
 	private static final String PREFIX = "pbkdf2";
 	private static final int ITERATIONS = 210_000;
@@ -21,7 +23,7 @@ final class Passwords {
 	}
 
 	/** Returns "pbkdf2$iterations$salt$hash", ready to store. */
-	static String hash(char[] password) {
+	public static String hash(char[] password) {
 		byte[] salt = new byte[16];
 		RANDOM.nextBytes(salt);
 		Base64.Encoder encoder = Base64.getEncoder();
@@ -29,7 +31,7 @@ final class Passwords {
 				+ encoder.encodeToString(derive(password, salt, ITERATIONS));
 	}
 
-	static boolean matches(char[] password, String stored) {
+	public static boolean matches(char[] password, String stored) {
 		if (stored == null || stored.isEmpty()) {
 			return false;
 		}
@@ -44,11 +46,11 @@ final class Passwords {
 	}
 
 	/** True for passwords saved by the original app, which should be replaced by a hash. */
-	static boolean isPlainText(String stored) {
+	public static boolean isPlainText(String stored) {
 		return !stored.startsWith(PREFIX + "$");
 	}
 
-	static String randomPassword() {
+	public static String randomPassword() {
 		StringBuilder password = new StringBuilder();
 		for (int i = 0; i < 12; i++) {
 			password.append(LETTERS.charAt(RANDOM.nextInt(LETTERS.length())));
@@ -56,7 +58,7 @@ final class Passwords {
 		return password.toString();
 	}
 
-	static String randomCode() {
+	public static String randomCode() {
 		return String.valueOf(10000 + RANDOM.nextInt(90000));
 	}
 

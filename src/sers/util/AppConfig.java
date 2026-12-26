@@ -1,3 +1,5 @@
+package sers.util;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
@@ -5,7 +7,7 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 /** Reads the private settings (database and email logins) from config.properties, which git ignores. */
-final class AppConfig {
+public final class AppConfig {
 
 	private static final Properties SETTINGS = load();
 
@@ -27,7 +29,7 @@ final class AppConfig {
 		return settings;
 	}
 
-	static String get(String key, String fallback) {
+	public static String get(String key, String fallback) {
 		String value = SETTINGS.getProperty(key);
 		return value == null || value.isBlank() ? fallback : value.trim();
 	}

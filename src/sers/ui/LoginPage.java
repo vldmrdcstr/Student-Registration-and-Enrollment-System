@@ -1,3 +1,14 @@
+package sers.ui;
+
+import sers.data.Database;
+import sers.service.AdminAccounts;
+import sers.service.Mailer;
+import sers.service.Passwords;
+import sers.ui.parts.PasswordDialog;
+import sers.ui.parts.RoundedButton;
+import sers.ui.parts.RoundedPanel;
+import sers.util.Names;
+
 import java.awt.EventQueue;
 
 import javax.swing.JFrame;
@@ -88,11 +99,11 @@ public class LoginPage {
 		try {
 			if (AdminAccounts.isValid(username, password)) {
 				say("Login Successful");
-				Admin.main(null);
+				AdminPage.main(null);
 				frameLogin.dispose();
 				return;
 			}
-			Student student = findStudent(username, password);
+			StudentPage student = findStudent(username, password);
 			if (student == null) {
 				say("Invalid username or password");
 				tfUname.setText("");
@@ -109,7 +120,7 @@ public class LoginPage {
 	}
 
 	/** Returns the student's dashboard, or null if the ID or password is wrong. */
-	private Student findStudent(String username, char[] password) throws SQLException {
+	private StudentPage findStudent(String username, char[] password) throws SQLException {
 		return Database.query("SELECT * FROM Applicants WHERE studID = ?", rs -> {
 			if (!rs.next() || !Passwords.matches(password, rs.getString("studPass"))) {
 				return null;
@@ -117,7 +128,7 @@ public class LoginPage {
 			if (Passwords.isPlainText(rs.getString("studPass"))) {
 				savePassword(username, password); // from the original app: replace it with a hash
 			}
-			return new Student(
+			return new StudentPage(
 					Names.lastFirst(rs.getString("lname"), rs.getString("fname"), rs.getString("mname")),
 					rs.getString("studID"), rs.getString("block"), rs.getString("type"), rs.getString("semester"),
 					Names.programYear(rs.getString("program"), rs.getString("yearlvl")),
@@ -517,7 +528,7 @@ public class LoginPage {
 		btnSignUp.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				
-				StudentRegistration.main(null);
+				RegistrationPage.main(null);
 				frameLogin.dispose();
 			}
 		});

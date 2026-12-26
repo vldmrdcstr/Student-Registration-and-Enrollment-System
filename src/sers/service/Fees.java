@@ -1,19 +1,23 @@
+package sers.service;
+
+import sers.data.Database;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 
 /** Everything about what a student owes. Dropped courses are not charged. */
-final class Fees {
+public final class Fees {
 
-	static final int MISCELLANEOUS = 2000;
-	static final int MIN_INITIAL_PAYMENT = 1000;
+	public static final int MISCELLANEOUS = 2000;
+	public static final int MIN_INITIAL_PAYMENT = 1000;
 
-	record Balance(int initialPayment, int due) {
+	public record Balance(int initialPayment, int due) {
 	}
 
 	private Fees() {
 	}
 
-	static Balance balance(String studentID) throws SQLException {
+	public static Balance balance(String studentID) throws SQLException {
 		try (Connection con = Database.connect()) {
 			return balance(con, studentID);
 		}
@@ -31,7 +35,7 @@ final class Fees {
 	}
 
 	/** Records a payment only if it is exactly what is still owed. Returns false otherwise. */
-	static boolean payInFull(String studentID, int amount) throws SQLException {
+	public static boolean payInFull(String studentID, int amount) throws SQLException {
 		return Database.inTransaction(con -> {
 			// Lock the student's row so two windows cannot pay at the same time.
 			Database.query(con, "SELECT 1 FROM Applicants WHERE studID = ? FOR UPDATE", rs -> rs.next(), studentID);

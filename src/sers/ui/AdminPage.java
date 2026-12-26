@@ -1,3 +1,15 @@
+package sers.ui;
+
+import sers.data.Database;
+import sers.service.Fees;
+import sers.service.Mailer;
+import sers.ui.parts.ApplicantSummary;
+import sers.ui.parts.RoundedButton;
+import sers.ui.parts.RoundedPanel;
+import sers.ui.parts.Tables;
+import sers.util.Checks;
+import sers.util.Names;
+
 import java.awt.EventQueue;
 import java.util.Map;
 import java.util.List;
@@ -44,7 +56,7 @@ import javax.swing.ListSelectionModel;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 
-public class Admin extends JFrame {
+public class AdminPage extends JFrame {
 
 	private static final long serialVersionUID = 1L;
 	private JPanel contentPane;
@@ -90,7 +102,7 @@ public class Admin extends JFrame {
 		EventQueue.invokeLater(new Runnable() {
 			public void run() {
 				try {
-					Admin frame = new Admin();
+					AdminPage frame = new AdminPage();
 					frame.setVisible(true);
 				} catch (Exception e) {
 					e.printStackTrace();
@@ -471,8 +483,8 @@ public class Admin extends JFrame {
 	/**
 	 * Create the frame.
 	 */
-	public Admin() {
-		setIconImage(Toolkit.getDefaultToolkit().getImage(Admin.class.getResource("/images/logo.png")));
+	public AdminPage() {
+		setIconImage(Toolkit.getDefaultToolkit().getImage(AdminPage.class.getResource("/images/logo.png")));
 		setTitle("Frances University (Admin Dashboard)");
 		setResizable(false);
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -538,7 +550,7 @@ public class Admin extends JFrame {
 		panel.add(panel_1);
 		
 		JLabel lblNewLabel_3 = new JLabel("");
-		lblNewLabel_3.setIcon(new ImageIcon(Admin.class.getResource("/images/logo-small.png")));
+		lblNewLabel_3.setIcon(new ImageIcon(AdminPage.class.getResource("/images/logo-small.png")));
 		lblNewLabel_3.setBounds(14, 6, 55, 55);
 		panel.add(lblNewLabel_3);
 		
@@ -2400,7 +2412,7 @@ public class Admin extends JFrame {
 		panel_9_1.add(lblNoOfCoursesValue);
 		
 		JLabel lblNewLabel_2 = new JLabel("");
-		lblNewLabel_2.setIcon(new ImageIcon(Admin.class.getResource("/images/campus-bg.jpg")));
+		lblNewLabel_2.setIcon(new ImageIcon(AdminPage.class.getResource("/images/campus-bg.jpg")));
 		lblNewLabel_2.setBounds(0, 70, 160, 671);
 		contentPane.add(lblNewLabel_2);
 		loadES();

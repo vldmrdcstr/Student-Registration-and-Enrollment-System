@@ -1,3 +1,7 @@
+package sers.data;
+
+import sers.util.AppConfig;
+
 import java.awt.Component;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -11,20 +15,20 @@ import javax.swing.JOptionPane;
  * The only class that opens database connections. Every method closes what it opened, and values always
  * go in as parameters (the ? marks), never glued into the SQL text.
  */
-final class Database {
+public final class Database {
 
-	interface RowReader<T> {
+	public interface RowReader<T> {
 		T read(ResultSet rs) throws SQLException;
 	}
 
-	interface Work<T> {
+	public interface Work<T> {
 		T run(Connection con) throws SQLException;
 	}
 
 	private Database() {
 	}
 
-	static Connection connect() throws SQLException {
+	public static Connection connect() throws SQLException {
 		return DriverManager.getConnection(
 				AppConfig.get("db.url", "jdbc:postgresql://localhost:5432/FinalProjectOOP"),
 				AppConfig.get("db.user", "postgres"),
@@ -32,38 +36,38 @@ final class Database {
 	}
 
 	/** Runs a SELECT and hands the whole result to the reader. */
-	static <T> T query(String sql, RowReader<T> reader, Object... params) throws SQLException {
+	public static <T> T query(String sql, RowReader<T> reader, Object... params) throws SQLException {
 		try (Connection con = connect()) {
 			return query(con, sql, reader, params);
 		}
 	}
 
-	static <T> T query(Connection con, String sql, RowReader<T> reader, Object... params) throws SQLException {
+	public static <T> T query(Connection con, String sql, RowReader<T> reader, Object... params) throws SQLException {
 		try (PreparedStatement pst = prepare(con, sql, params); ResultSet rs = pst.executeQuery()) {
 			return reader.read(rs);
 		}
 	}
 
 	/** Runs a SELECT COUNT(...) style query and returns its single number. */
-	static int number(String sql, Object... params) throws SQLException {
+	public static int number(String sql, Object... params) throws SQLException {
 		return query(sql, rs -> rs.next() ? rs.getInt(1) : 0, params);
 	}
 
 	/** Runs an INSERT, UPDATE or DELETE and returns how many rows changed. */
-	static int update(String sql, Object... params) throws SQLException {
+	public static int update(String sql, Object... params) throws SQLException {
 		try (Connection con = connect()) {
 			return update(con, sql, params);
 		}
 	}
 
-	static int update(Connection con, String sql, Object... params) throws SQLException {
+	public static int update(Connection con, String sql, Object... params) throws SQLException {
 		try (PreparedStatement pst = prepare(con, sql, params)) {
 			return pst.executeUpdate();
 		}
 	}
 
 	/** Runs several statements as one unit: either all of them are saved or none are. */
-	static <T> T inTransaction(Work<T> work) throws SQLException {
+	public static <T> T inTransaction(Work<T> work) throws SQLException {
 		try (Connection con = connect()) {
 			con.setAutoCommit(false);
 			try {
@@ -86,7 +90,7 @@ final class Database {
 	}
 
 	/** Tells the user what went wrong instead of failing silently. */
-	static void showError(Component parent, SQLException e) {
+	public static void showError(Component parent, SQLException e) {
 		e.printStackTrace();
 		String state = e.getSQLState() == null ? "" : e.getSQLState();
 		String message;

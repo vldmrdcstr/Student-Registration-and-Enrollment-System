@@ -1,3 +1,14 @@
+package sers.ui;
+
+import sers.data.Database;
+import sers.service.Fees;
+import sers.service.Mailer;
+import sers.ui.parts.RoundedButton;
+import sers.ui.parts.RoundedPanel;
+import sers.ui.parts.Tables;
+import sers.util.Checks;
+import sers.util.Names;
+
 import java.awt.EventQueue;
 import java.util.List;
 
@@ -47,7 +58,7 @@ import java.awt.event.KeyEvent;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.JPasswordField;
 
-public class Student extends JFrame {
+public class StudentPage extends JFrame {
 
 	private static final long serialVersionUID = 1L;
 	private JPanel contentPane;
@@ -88,7 +99,7 @@ public class Student extends JFrame {
 		EventQueue.invokeLater(new Runnable() {
 			public void run() {
 				try {
-					Student frame = new Student("Student Name", "Student ID", "Block", "Type", "Semester", "ProgramYear", "Program", "");
+					StudentPage frame = new StudentPage("Student Name", "Student ID", "Block", "Type", "Semester", "ProgramYear", "Program", "");
 					frame.setVisible(true);
 				} catch (Exception e) {
 					e.printStackTrace();
@@ -356,11 +367,11 @@ public class Student extends JFrame {
 	/**
 	 * Create the frame.
 	 */
-	public Student(String fullname, String studentID, String block, String type, String semester, String programYear, String program, String regStatus) {
+	public StudentPage(String fullname, String studentID, String block, String type, String semester, String programYear, String program, String regStatus) {
 		this.fullname = fullname;
 		this.studentID = studentID;
 		this.regStatus = regStatus;
-		setIconImage(Toolkit.getDefaultToolkit().getImage(Student.class.getResource("/images/logo.png")));
+		setIconImage(Toolkit.getDefaultToolkit().getImage(StudentPage.class.getResource("/images/logo.png")));
 		setTitle("Frances University (Student Dashboard)");
 		setResizable(false);
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -425,7 +436,7 @@ public class Student extends JFrame {
 		panel.add(panel_1);
 		
 		JLabel lblNewLabel_3 = new JLabel("");
-		lblNewLabel_3.setIcon(new ImageIcon(Student.class.getResource("/images/logo-small.png")));
+		lblNewLabel_3.setIcon(new ImageIcon(StudentPage.class.getResource("/images/logo-small.png")));
 		lblNewLabel_3.setBounds(14, 6, 55, 55);
 		panel.add(lblNewLabel_3);
 		
@@ -633,7 +644,7 @@ public class Student extends JFrame {
 		panel_9.setLayout(null);
 		
 		JLabel lblNewLabel_2 = new JLabel("");
-		lblNewLabel_2.setIcon(new ImageIcon(Student.class.getResource("/images/icons/edit.png")));
+		lblNewLabel_2.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/edit.png")));
 		lblNewLabel_2.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2.setBounds(10, 11, 78, 78);
 		panel_9.add(lblNewLabel_2);
@@ -673,7 +684,7 @@ public class Student extends JFrame {
 		panel_9_1.add(lblNewLabel_4_1);
 		
 		JLabel lblNewLabel_2_5_1 = new JLabel("");
-		lblNewLabel_2_5_1.setIcon(new ImageIcon(Student.class.getResource("/images/icons/certificate.png")));
+		lblNewLabel_2_5_1.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/certificate.png")));
 		lblNewLabel_2_5_1.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2_5_1.setBounds(10, 11, 78, 78);
 		panel_9_1.add(lblNewLabel_2_5_1);
@@ -701,7 +712,7 @@ public class Student extends JFrame {
 		panel_9_2.setLayout(null);
 		
 		JLabel lblNewLabel_2_2 = new JLabel("");
-		lblNewLabel_2_2.setIcon(new ImageIcon(Student.class.getResource("/images/icons/schedule.png")));
+		lblNewLabel_2_2.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/schedule.png")));
 		lblNewLabel_2_2.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2_2.setBounds(10, 11, 78, 78);
 		panel_9_2.add(lblNewLabel_2_2);
@@ -735,7 +746,7 @@ public class Student extends JFrame {
 		panel_9_5.setLayout(null);
 		
 		JLabel lblNewLabel_2_5 = new JLabel("");
-		lblNewLabel_2_5.setIcon(new ImageIcon(Student.class.getResource("/images/icons/courses.png")));
+		lblNewLabel_2_5.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/courses.png")));
 		lblNewLabel_2_5.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2_5.setBounds(10, 11, 78, 78);
 		panel_9_5.add(lblNewLabel_2_5);
@@ -769,7 +780,7 @@ public class Student extends JFrame {
 		panel_9_3.setLayout(null);
 		
 		JLabel lblNewLabel_2_3 = new JLabel("");
-		lblNewLabel_2_3.setIcon(new ImageIcon(Student.class.getResource("/images/icons/fees.png")));
+		lblNewLabel_2_3.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/fees.png")));
 		lblNewLabel_2_3.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2_3.setBounds(10, 11, 78, 78);
 		panel_9_3.add(lblNewLabel_2_3);
@@ -833,7 +844,7 @@ public class Student extends JFrame {
 		panel_9_4_1.add(dashmetrics_lbl_3_1);
 		
 		JLabel lblNewLabel_5 = new JLabel("");
-		lblNewLabel_5.setIcon(new ImageIcon(Student.class.getResource("/images/icons/telephone.png")));
+		lblNewLabel_5.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/telephone.png")));
 		lblNewLabel_5.setBounds(132, 285, 35, 35);
 		panel_9_4_1.add(lblNewLabel_5);
 		
@@ -1335,7 +1346,7 @@ public class Student extends JFrame {
 		panelCOR.setLayout(null);
 		
 		JLabel lblNewLabel_3_2 = new JLabel("");
-		lblNewLabel_3_2.setIcon(new ImageIcon(Student.class.getResource("/images/logo-small.png")));
+		lblNewLabel_3_2.setIcon(new ImageIcon(StudentPage.class.getResource("/images/logo-small.png")));
 		lblNewLabel_3_2.setBounds(419, 11, 55, 55);
 		panelCOR.add(lblNewLabel_3_2);
 		
@@ -1471,7 +1482,7 @@ public class Student extends JFrame {
 		panel_4_4.add(btnBack_1_1);
 		
 		JLabel lblNewLabel = new JLabel("");
-		lblNewLabel.setIcon(new ImageIcon(Student.class.getResource("/images/icons/print.png")));
+		lblNewLabel.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/print.png")));
 		lblNewLabel.setBounds(1041, 555, 35, 35);
 		panel_4_4.add(lblNewLabel);
 		
@@ -1542,7 +1553,7 @@ public class Student extends JFrame {
 		panel_4_5.add(btnBack_2);
 		
 		JLabel lblNewLabel_6 = new JLabel("");
-		lblNewLabel_6.setIcon(new ImageIcon(Student.class.getResource("/images/icons/print.png")));
+		lblNewLabel_6.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/print.png")));
 		lblNewLabel_6.setBounds(1043, 547, 35, 35);
 		panel_4_5.add(lblNewLabel_6);
 		
@@ -1861,7 +1872,7 @@ public class Student extends JFrame {
 		panel_10_1.add(panel_9_6);
 		
 		JLabel lblNewLabel_2_1 = new JLabel("");
-		lblNewLabel_2_1.setIcon(new ImageIcon(Student.class.getResource("/images/icons/credit-card.png")));
+		lblNewLabel_2_1.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/credit-card.png")));
 		lblNewLabel_2_1.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2_1.setBounds(10, 11, 78, 78);
 		panel_9_6.add(lblNewLabel_2_1);
@@ -1894,7 +1905,7 @@ public class Student extends JFrame {
 		panel_10_1.add(panel_9_6_1);
 		
 		JLabel lblNewLabel_2_1_1 = new JLabel("");
-		lblNewLabel_2_1_1.setIcon(new ImageIcon(Student.class.getResource("/images/icons/ewallet.png")));
+		lblNewLabel_2_1_1.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/ewallet.png")));
 		lblNewLabel_2_1_1.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2_1_1.setBounds(10, 11, 78, 78);
 		panel_9_6_1.add(lblNewLabel_2_1_1);
@@ -1927,7 +1938,7 @@ public class Student extends JFrame {
 		panel_10_1.add(panel_9_6_1_1);
 		
 		JLabel lblNewLabel_2_1_1_1 = new JLabel("");
-		lblNewLabel_2_1_1_1.setIcon(new ImageIcon(Student.class.getResource("/images/icons/cash.png")));
+		lblNewLabel_2_1_1_1.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/cash.png")));
 		lblNewLabel_2_1_1_1.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_2_1_1_1.setBounds(10, 11, 78, 78);
 		panel_9_6_1_1.add(lblNewLabel_2_1_1_1);
@@ -2330,7 +2341,7 @@ public class Student extends JFrame {
 		
 		JLabel lblNewLabel_2_4 = new JLabel("");
 		lblNewLabel_2_4.setVerticalAlignment(SwingConstants.BOTTOM);
-		lblNewLabel_2_4.setIcon(new ImageIcon(Student.class.getResource("/images/campus-bg.jpg")));
+		lblNewLabel_2_4.setIcon(new ImageIcon(StudentPage.class.getResource("/images/campus-bg.jpg")));
 		lblNewLabel_2_4.setBounds(0, 70, 1184, 66);
 		contentPane.add(lblNewLabel_2_4);
 		

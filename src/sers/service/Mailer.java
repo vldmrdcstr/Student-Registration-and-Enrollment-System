@@ -1,3 +1,7 @@
+package sers.service;
+
+import sers.util.AppConfig;
+
 import java.util.Properties;
 
 import jakarta.mail.Authenticator;
@@ -10,17 +14,17 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 
 /** Sends the university's emails, using the mail.* settings in config.properties. */
-final class Mailer {
+public final class Mailer {
 
 	private Mailer() {
 	}
 
-	static boolean isConfigured() {
+	public static boolean isConfigured() {
 		return !AppConfig.get("mail.user", "").isEmpty() && !AppConfig.get("mail.password", "").isEmpty();
 	}
 
 	/** Sends one email and waits for the result. */
-	static void send(String to, String subject, String body) throws MessagingException {
+	public static void send(String to, String subject, String body) throws MessagingException {
 		if (!isConfigured()) {
 			throw new MessagingException("Email is not set up in config.properties");
 		}
@@ -53,7 +57,7 @@ final class Mailer {
 	}
 
 	/** Sends one email without freezing the window. A failure is only logged. */
-	static void sendInBackground(String to, String subject, String body) {
+	public static void sendInBackground(String to, String subject, String body) {
 		if (!isConfigured()) {
 			System.err.println("Email not sent (not set up in config.properties): " + subject);
 			return;

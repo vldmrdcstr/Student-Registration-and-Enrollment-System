@@ -1,3 +1,15 @@
+package sers.ui;
+
+import sers.data.Database;
+import sers.service.Fees;
+import sers.service.Mailer;
+import sers.service.Passwords;
+import sers.ui.parts.ApplicantSummary;
+import sers.ui.parts.RoundedButton;
+import sers.ui.parts.RoundedPanel;
+import sers.ui.parts.Tables;
+import sers.util.Checks;
+import sers.util.Names;
 
 import java.awt.EventQueue;
 import javax.swing.JTextArea;
@@ -50,7 +62,7 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.border.LineBorder;
 
 
-public class StudentRegistration extends JFrame {
+public class RegistrationPage extends JFrame {
 
 	private static final long serialVersionUID = 1L;
 	private JPanel contentPane;
@@ -99,7 +111,7 @@ public class StudentRegistration extends JFrame {
 		EventQueue.invokeLater(new Runnable() {
 			public void run() {
 				try {
-					StudentRegistration frame = new StudentRegistration();
+					RegistrationPage frame = new RegistrationPage();
 					frame.setVisible(true);
 					frame.setLocationRelativeTo(null);
 				} catch (Exception e) {
@@ -424,7 +436,7 @@ public class StudentRegistration extends JFrame {
 	}
 
 	//MAIN FRAME
-	public StudentRegistration() {
+	public RegistrationPage() {
 		
 		setUndecorated(true);
 		setTitle("Student Registration and Enrollment System");
@@ -1231,7 +1243,7 @@ public class StudentRegistration extends JFrame {
 					try {
 						loadFees();
 					} catch (SQLException e1) {
-						Database.showError(StudentRegistration.this, e1);
+						Database.showError(RegistrationPage.this, e1);
 						return;
 					}
 					
@@ -1613,7 +1625,7 @@ public class StudentRegistration extends JFrame {
 		panel.add(lblGColleges);
 		
 		JLabel lblNewLabel_3_2 = new JLabel("");
-		lblNewLabel_3_2.setIcon(new ImageIcon(StudentRegistration.class.getResource("/images/logo-small.png")));
+		lblNewLabel_3_2.setIcon(new ImageIcon(RegistrationPage.class.getResource("/images/logo-small.png")));
 		lblNewLabel_3_2.setBounds(14, 6, 55, 55);
 		panel.add(lblNewLabel_3_2);
 		

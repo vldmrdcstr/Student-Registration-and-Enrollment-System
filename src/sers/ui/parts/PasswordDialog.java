@@ -1,3 +1,7 @@
+package sers.ui.parts;
+
+import sers.service.Passwords;
+
 import java.awt.Component;
 import java.awt.GridLayout;
 import java.util.Arrays;
@@ -8,13 +12,13 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 
 /** Asks for a new password twice. */
-final class PasswordDialog {
+public final class PasswordDialog {
 
 	private PasswordDialog() {
 	}
 
 	/** Returns the new password, or null if the user cancelled. */
-	static char[] ask(Component parent, String title, String message) {
+	public static char[] ask(Component parent, String title, String message) {
 		JPasswordField first = new JPasswordField();
 		JPasswordField second = new JPasswordField();
 		JPanel panel = new JPanel(new GridLayout(0, 1, 0, 4));
