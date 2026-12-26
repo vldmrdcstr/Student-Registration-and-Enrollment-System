@@ -41,7 +41,7 @@ public final class ApplicantSummary {
 				+ LINE + heading("REGISTRATION INFORMATION")
 				+ row("Program", a.get("program"))
 				+ row("Year Level", a.get("yearlvl"))
-				+ row("Semester", a.get("semester"))
+				+ row("Semester", a.get("semester") + ", " + a.get("schoolyear"))
 				+ row("Student Type", a.get("type"))
 				+ row("Block", a.get("block"))
 				+ LINE + "</body></html>";

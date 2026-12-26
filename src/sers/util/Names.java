@@ -1,11 +1,12 @@
 package sers.util;
 
-/** Formats names, programs and year levels the same way on every screen. */
+import java.util.List;
+
+/** Formats names, programs, year levels and blocks the same way on every screen. */
 public final class Names {
 
-	/** SQL that gives "Reyes, Ana C." and copes with a missing middle name. */
-	public static final String SQL_LAST_FIRST = "CONCAT(lname, ', ', fname, "
-			+ "CASE WHEN COALESCE(mname, '') = '' THEN '' ELSE CONCAT(' ', LEFT(mname, 1), '.') END)";
+	public static final List<String> YEAR_LEVELS = List.of("1st Year (Freshman)", "2nd Year (Sophomore)",
+			"3rd Year (Junior)", "4th Year (Senior)");
 
 	private Names() {
 	}
@@ -33,5 +34,20 @@ public final class Names {
 	/** "BS in Information Technology - 1st Year" */
 	public static String programYear(String program, String yearLevel) {
 		return program.replace("Bachelor of Science", "BS") + " - " + shortYear(yearLevel);
+	}
+
+	/** The blocks a regular student can join, such as BSIT 1104 and BSIT 1105 for 1st year IT. */
+	public static List<String> blocks(String program, String yearLevel) {
+		String code = switch (program) {
+		case "Bachelor of Science in Information Technology" -> "BSIT";
+		case "Bachelor of Science in Computer Science" -> "BSCS";
+		case "Bachelor of Science in Computer Engineering" -> "BSCpE";
+		default -> null;
+		};
+		if (code == null || yearLevel.isEmpty()) {
+			return List.of();
+		}
+		String prefix = code + " " + yearLevel.charAt(0);
+		return List.of(prefix + "104", prefix + "105");
 	}
 }

@@ -1,66 +1,62 @@
 package sers.ui;
 
-import sers.data.Database;
-import sers.service.Fees;
-import sers.service.Mailer;
-import sers.service.Passwords;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.sql.SQLException;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.JTextPane;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.EtchedBorder;
+import javax.swing.border.LineBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
+
+import sers.model.Course;
+import sers.model.Enrollment;
+import sers.model.Login;
+import sers.model.Student;
+import sers.model.Term;
+import sers.service.PaymentService;
+import sers.service.RegistrationService;
+import sers.service.StudentService;
 import sers.ui.parts.ApplicantSummary;
+import sers.ui.parts.Dialogs;
 import sers.ui.parts.RoundedButton;
 import sers.ui.parts.RoundedPanel;
 import sers.ui.parts.Tables;
 import sers.util.Checks;
 import sers.util.Names;
-
-import java.awt.EventQueue;
-import javax.swing.JTextArea;
-import java.util.Map;
-import java.util.LinkedHashMap;
-
-import javax.swing.JFrame;
-import javax.swing.JPanel;
-import javax.swing.border.EmptyBorder;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-
-import java.awt.Color;
-import java.awt.Cursor;
-
-import javax.swing.JLayeredPane;
-import javax.swing.JOptionPane;
-
-import java.awt.CardLayout;
-import javax.swing.JButton;
-import java.awt.Font;
-import java.awt.event.ActionListener;
-import java.awt.event.ActionEvent;
-import javax.swing.JLabel;
-import javax.swing.JSeparator;
-import javax.swing.JTextField;
-import javax.swing.SwingConstants;
-import javax.swing.JComboBox;
-import javax.swing.JTextPane;
-import javax.swing.DefaultComboBoxModel;
-import javax.swing.JScrollPane;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.regex.*;
-import javax.swing.ImageIcon;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import javax.swing.JTable;
-import javax.swing.JRadioButton;
-import javax.swing.table.DefaultTableModel;
-
-import jakarta.mail.MessagingException;
-import javax.swing.ButtonGroup;
-import javax.swing.border.EtchedBorder;
-import javax.swing.ScrollPaneConstants;
-import javax.swing.border.LineBorder;
-
 
 public class RegistrationPage extends JFrame {
 
@@ -104,26 +100,14 @@ public class RegistrationPage extends JFrame {
 	int initialPayment;
 	int totalFees;
 
-	/**
-	 * Launch the application.
-	 */
-	public static void main(String[] args) {
-		EventQueue.invokeLater(new Runnable() {
-			public void run() {
-				try {
-					RegistrationPage frame = new RegistrationPage();
-					frame.setVisible(true);
-					frame.setLocationRelativeTo(null);
-				} catch (Exception e) {
-					e.printStackTrace();
-				}
-			}
-		});
+	private final Term term; // the semester that is open for enrollment
+
+	public static void open(Term term) {
+		RegistrationPage frame = new RegistrationPage(term);
+		frame.setLocationRelativeTo(null);
+		frame.setVisible(true);
 	}
 
-	
-	
-	
 	public void switchPanel(JPanel panel) {
 		layeredPane.removeAll();
 		layeredPane.add(panel);
@@ -132,70 +116,11 @@ public class RegistrationPage extends JFrame {
 	}
 	
 	private void updateBlockOptions() {
-
-		comboBoxBlock.setModel(new DefaultComboBoxModel<>(new String[]{""}));
-	    
-	    if (comboBoxType.getSelectedIndex() == 1) { 
-	       
-	        String program = comboBoxProgram.getSelectedItem().toString();
-	        String yearLevel = comboBoxYearlvl.getSelectedItem().toString();
-	        
-	        // Initialize filtered block options
-	        List<String> filteredBlocks = new ArrayList<>();
-	        
-	        if (program.equals("Bachelor of Science in Information Technology")) {
-	            
-	            if (yearLevel.contains("1st Year")) {
-	                filteredBlocks.add("BSIT 1104");
-	                filteredBlocks.add("BSIT 1105");
-	            } else if (yearLevel.contains("2nd Year")) {
-	                filteredBlocks.add("BSIT 2104");
-	                filteredBlocks.add("BSIT 2105");
-	            } else if (yearLevel.contains("3rd Year")) {
-	                filteredBlocks.add("BSIT 3104");
-	                filteredBlocks.add("BSIT 3105");
-	            } else if (yearLevel.contains("4th Year")) {
-	                filteredBlocks.add("BSIT 4104");
-	                filteredBlocks.add("BSIT 4105");
-	            }
-	        } else if (program.equals("Bachelor of Science in Computer Science")) {
-	            
-	            if (yearLevel.contains("1st Year")) {
-	                filteredBlocks.add("BSCS 1104");
-	                filteredBlocks.add("BSCS 1105");
-	            } else if (yearLevel.contains("2nd Year")) {
-	                filteredBlocks.add("BSCS 2104");
-	                filteredBlocks.add("BSCS 2105");
-	            } else if (yearLevel.contains("3rd Year")) {
-	                filteredBlocks.add("BSCS 3104");
-	                filteredBlocks.add("BSCS 3105");
-	            } else if (yearLevel.contains("4th Year")) {
-	                filteredBlocks.add("BSCS 4104");
-	                filteredBlocks.add("BSCS 4105");
-	            }
-	        } else if (program.equals("Bachelor of Science in Computer Engineering")) {
-	            
-	            if (yearLevel.contains("1st Year")) {
-	                filteredBlocks.add("BSCpE 1104");
-	                filteredBlocks.add("BSCpE 1105");
-	            } else if (yearLevel.contains("2nd Year")) {
-	                filteredBlocks.add("BSCpE 2104");
-	                filteredBlocks.add("BSCpE 2105");
-	            } else if (yearLevel.contains("3rd Year")) {
-	                filteredBlocks.add("BSCpE 3104");
-	                filteredBlocks.add("BSCpE 3105");
-	            } else if (yearLevel.contains("4th Year")) {
-	                filteredBlocks.add("BSCpE 4104");
-	                filteredBlocks.add("BSCpE 4105");
-	            }
-	        }
-
-	        // Update comboBoxBlock model with the filtered blocks
-	        comboBoxBlock.setModel(new DefaultComboBoxModel<>(filteredBlocks.toArray(new String[0])));
-	    } else {  
-	        
-	        comboBoxBlock.setModel(new DefaultComboBoxModel<>(new String[]{"N/A"}));
-	    }
+		boolean regular = Enrollment.REGULAR.equals(comboBoxType.getSelectedItem());
+		List<String> blocks = regular
+				? Names.blocks((String) comboBoxProgram.getSelectedItem(), (String) comboBoxYearlvl.getSelectedItem())
+				: List.of("N/A");
+		comboBoxBlock.setModel(new DefaultComboBoxModel<>(blocks.toArray()));
 	}
 	
 	private void say(String message) {
@@ -228,18 +153,13 @@ public class RegistrationPage extends JFrame {
 			complain("Please input all text fields. Only the middle name may be empty.");
 			return;
 		}
-		if (Checks.age(dob) < 0) {
-			complain("Date of Birth must be a real date in MM/dd/yyyy format.");
-			tfDOB.requestFocus();
-			return;
+		if (Dialogs.attempt(this, () -> {
+			StudentService.checkPerson(dob, email, phone);
+			RegistrationService.checkIsNew(firstname, lastname, dob, email);
+		})) {
+			age = String.valueOf(Checks.age(dob));
+			switchPanel(panel_sr2);
 		}
-		if (!Checks.isEmail(email)) {
-			complain("Invalid email address");
-			tfEmail.requestFocus();
-			return;
-		}
-		age = String.valueOf(Checks.age(dob));
-		switchPanel(panel_sr2);
 	}
 
 	/** Page 2: guardian, previous school and program. */
@@ -270,6 +190,10 @@ public class RegistrationPage extends JFrame {
 		}
 		if (parentphone.isEmpty()) {
 			complain("Guardian/Parent's Contact Information is required.");
+			return;
+		}
+		if (!Checks.isPhone(parentphone) || !telephone.isEmpty() && !Checks.isPhone(telephone)) {
+			complain("Please enter valid phone numbers, such as 09123456789 or 043-123-4567.");
 			return;
 		}
 		if (Checks.anyBlank(prevschool, strandcourse, schooladd, schoolemail, telephone, program, yearlvl, type, semester, block)) {
@@ -325,35 +249,21 @@ public class RegistrationPage extends JFrame {
 		details.put("program", program);
 		details.put("block", block);
 		details.put("semester", semester);
+		details.put("schoolyear", term.schoolYear());
 		return details;
 	}
 
 	/** Shows this semester's courses and the total. Irregular students get their courses from the admin later. */
 	private void loadFees() throws SQLException {
-		((DefaultTableModel) tableFees.getModel()).setRowCount(0);
-		totalFees = Fees.MISCELLANEOUS;
-		if (type.equals("Regular")) {
-			Tables.fill(tableFees, "SELECT courseCode, courseName, units, fees FROM Courses "
-					+ "WHERE program = ? AND yearlvl = ? AND semester = ? ORDER BY courseID",
-					List.of(program, Names.shortYear(yearlvl), semester), "courseCode", "courseName", "units", "fees");
-			for (int row = 0; row < tableFees.getRowCount(); row++) {
-				totalFees += Integer.parseInt(tableFees.getValueAt(row, 3).toString());
-			}
-		}
-		DefaultTableModel total = (DefaultTableModel) tableTotalFees.getModel();
-		total.setRowCount(0);
-		total.addRow(new Object[] { totalFees });
-		tableTotalFees.setRowHeight(43);
+		boolean regular = type.equals(Enrollment.REGULAR);
+		List<Course> courses = regular ? RegistrationService.regularCourses(program, yearlvl, term) : List.of();
+		Tables.fill(tableFees, courses, c -> new Object[] { c.code(), c.name(), c.units(), c.fee() });
+		totalFees = PaymentService.MISCELLANEOUS + courses.stream().mapToInt(Course::fee).sum();
+		Tables.fill(tableTotalFees, List.of(totalFees), total -> new Object[] { total });
 	}
 
 	private void confirmInitialPayment() {
-		int amount = Checks.amount(tfInPayment.getText());
-		if (amount < Fees.MIN_INITIAL_PAYMENT) {
-			say("\n  The minimum initial payment is Php 1,000.  \n\n");
-			return;
-		}
-		if (type.equals("Regular") && amount > totalFees) {
-			say("\n  Your total fees are only Php " + totalFees + ".  \n\n");
+		if (!Dialogs.attempt(this, () -> PaymentService.checkInitialPayment(Checks.amount(tfInPayment.getText()), type, totalFees))) {
 			return;
 		}
 		if (JOptionPane.showConfirmDialog(this, "\n    Confirm Payment? \n\n", "", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
@@ -365,7 +275,7 @@ public class RegistrationPage extends JFrame {
 		}
 	}
 
-	/** Saves the application, assigns a regular student's courses and gives the student their login. */
+	/** Sends the application and gives the student their login. */
 	private void submit() {
 		int payment = Checks.amount(tfInPayment.getText());
 		if (payment < 0) {
@@ -373,35 +283,20 @@ public class RegistrationPage extends JFrame {
 			return;
 		}
 		btnSubmit_1.setEnabled(false); // no second application from a double click
-		String password = Passwords.randomPassword();
-		String studentID;
-		try {
-			studentID = save(payment, Passwords.hash(password.toCharArray()));
-		} catch (SQLException e) {
+		Login[] login = new Login[1];
+		if (!Dialogs.attempt(this, () -> login[0] = RegistrationService.register(details(), payment))) {
 			btnSubmit_1.setEnabled(true);
-			Database.showError(this, e);
 			return;
 		}
-
-		String login = "STUDENT ID: " + studentID + "\nPASSWORD: " + password;
-		boolean emailed = false;
-		if (Mailer.isConfigured()) {
-			setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-			try {
-				Mailer.send(email, "STUDENT CREDENTIALS", "Greetings " + Names.firstLast(firstname, midname, lastname)
-						+ "!\n\nYou may now use these credentials to login your account:\n" + login
-						+ "\n\n\nWishing you a bright future,\nFrances University");
-				emailed = true;
-			} catch (MessagingException e) {
-				System.err.println("Email not sent: " + e.getMessage());
-			}
-			setCursor(Cursor.getDefaultCursor());
-		}
+		setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+		boolean emailed = RegistrationService.emailLogin(details(), login[0]);
+		setCursor(Cursor.getDefaultCursor());
 		if (emailed) {
 			say("\n  Your application was submitted. \n\n  Please refer to the email we sent you for your credentials.  \n  Thank You!  \n\n");
 		} else {
 			// The password is not stored anywhere readable, so this is the only chance to note it down.
-			JTextArea text = new JTextArea("Your application was submitted.\nPlease write down your login now, it is only shown once:\n\n" + login);
+			JTextArea text = new JTextArea("Your application was submitted.\nPlease write down your login now, it is only shown once:\n\n"
+					+ RegistrationService.loginText(login[0]));
 			text.setEditable(false);
 			JOptionPane.showMessageDialog(this, text, "Submitted", JOptionPane.INFORMATION_MESSAGE);
 		}
@@ -409,34 +304,9 @@ public class RegistrationPage extends JFrame {
 		LoginPage.main(null);
 	}
 
-	/** Saves the applicant and their courses together, and returns the new student ID. */
-	private String save(int payment, String passwordHash) throws SQLException {
-		Map<String, String> details = details();
-		List<Object> params = new ArrayList<>(details.values());
-		params.add(payment);
-		params.add(passwordHash);
-		String sql = "INSERT INTO Applicants (" + String.join(", ", details.keySet())
-				+ ", inpayment, studPass, finalpayment, regStatus) VALUES ("
-				+ "?, ".repeat(params.size()) + "0, 'Pending') RETURNING applicantID, studID";
-
-		return Database.inTransaction(con -> {
-			int[] applicantID = new int[1];
-			String studentID = Database.query(con, sql, rs -> {
-				rs.next();
-				applicantID[0] = rs.getInt("applicantID");
-				return rs.getString("studID");
-			}, params.toArray());
-			if (type.equals("Regular")) {
-				Database.update(con, "INSERT INTO Applicant_Courses (applicantID, courseID) SELECT ?, courseID FROM Courses "
-						+ "WHERE program = ? AND yearlvl = ? AND semester = ?",
-						applicantID[0], program, Names.shortYear(yearlvl), semester);
-			}
-			return studentID;
-		});
-	}
-
 	//MAIN FRAME
-	public RegistrationPage() {
+	public RegistrationPage(Term term) {
+		this.term = term;
 		
 		setUndecorated(true);
 		setTitle("Student Registration and Enrollment System");
@@ -1186,7 +1056,7 @@ public class RegistrationPage extends JFrame {
 			}
 		});
 		comboBoxSemester.setEnabled(false);
-		comboBoxSemester.setModel(new DefaultComboBoxModel<Object>(new String[] {"", "1st Semester", "2nd Semester"}));
+		comboBoxSemester.setModel(new DefaultComboBoxModel<Object>(new String[] {"", term.semester()}));
 		comboBoxSemester.setFont(new Font("Tahoma", Font.PLAIN, 13));
 		comboBoxSemester.setBounds(490, 475, 110, 25);
 		panel_4.add(comboBoxSemester);
@@ -1240,10 +1110,7 @@ public class RegistrationPage extends JFrame {
 				int nextToFees = JOptionPane.showConfirmDialog(null, "\n  Your data will be submitted to the Administrator.  \n\n  Are you sure you want to proceed?  \n\n  "
 																   + "If YES, you will proceed to the Assessment of Fees.      \n\n", "", JOptionPane.YES_NO_OPTION);
 				if(nextToFees == JOptionPane.YES_OPTION) {
-					try {
-						loadFees();
-					} catch (SQLException e1) {
-						Database.showError(RegistrationPage.this, e1);
+					if (!Dialogs.attempt(RegistrationPage.this, () -> loadFees())) {
 						return;
 					}
 					

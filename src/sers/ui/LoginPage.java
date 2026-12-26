@@ -1,45 +1,39 @@
 package sers.ui;
 
-import sers.data.Database;
-import sers.service.AdminAccounts;
-import sers.service.Mailer;
-import sers.service.Passwords;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.EventQueue;
+import java.awt.Font;
+import java.awt.Toolkit;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JSeparator;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+
+import sers.model.Login;
+import sers.model.Student;
+import sers.service.LoginService;
+import sers.service.PasswordReset;
+import sers.service.SettingsService;
+import sers.ui.parts.Dialogs;
 import sers.ui.parts.PasswordDialog;
 import sers.ui.parts.RoundedButton;
 import sers.ui.parts.RoundedPanel;
-import sers.util.Names;
-
-import java.awt.EventQueue;
-
-import javax.swing.JFrame;
-import javax.swing.JPanel;
-import java.awt.Color;
-import java.awt.Cursor;
-
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-
-import java.awt.Font;
-import javax.swing.SwingConstants;
-
-import jakarta.mail.MessagingException;
-
-import javax.swing.JTextField;
-import javax.swing.JPasswordField;
-import javax.swing.JButton;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.sql.SQLException;
-import java.awt.event.ActionListener;
-import java.awt.event.ActionEvent;
-import javax.swing.ImageIcon;
-import java.awt.Toolkit;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import javax.swing.JLayeredPane;
-import java.awt.CardLayout;
-import javax.swing.JSeparator;
-
 
 public class LoginPage {
 
@@ -52,11 +46,7 @@ public class LoginPage {
 	JPanel panel_3, panel_4, panel_4_1;
 	JLayeredPane layeredPane;
 
-	// Password recovery: the emailed code, who it is for, and when it stops working
-	private String studentID, uniqueCode;
-	private long codeExpires;
-	private int codeTriesLeft;
-	
+	private final PasswordReset reset = new PasswordReset();
 
 	/**
 	 * Launch the application.
@@ -67,7 +57,7 @@ public class LoginPage {
 				try {
 					LoginPage window = new LoginPage();
 					window.frameLogin.setVisible(true);
-					AdminAccounts.setUpFirstAdmin(window.frameLogin);
+					window.setUpFirstAdmin();
 				} catch (Exception e) {
 					e.printStackTrace();
 				}
@@ -87,6 +77,20 @@ public class LoginPage {
 		JOptionPane.showMessageDialog(frameLogin, message);
 	}
 
+	/** The first time the app runs there is no administrator yet, so ask for a password. */
+	private void setUpFirstAdmin() {
+		Dialogs.attempt(frameLogin, () -> {
+			SettingsService.current(); // fails with a clear message if the database is not upgraded
+			if (LoginService.needsFirstAdmin()) {
+				char[] password = PasswordDialog.ask(frameLogin, "First-time setup",
+						"Welcome! Choose a password for the administrator account (username: admin).");
+				if (password != null) {
+					LoginService.createFirstAdmin(password);
+				}
+			}
+		});
+	}
+
 	private void signIn() {
 		String username = tfUname.getText().trim();
 		char[] password = pfPassword.getPassword();
@@ -96,14 +100,14 @@ public class LoginPage {
 			tfUname.requestFocus();
 			return;
 		}
-		try {
-			if (AdminAccounts.isValid(username, password)) {
+		Dialogs.attempt(frameLogin, () -> {
+			if (LoginService.isAdmin(username, password)) {
 				say("Login Successful");
-				AdminPage.main(null);
+				new AdminPage().setVisible(true);
 				frameLogin.dispose();
 				return;
 			}
-			StudentPage student = findStudent(username, password);
+			Student student = LoginService.signIn(username, password);
 			if (student == null) {
 				say("Invalid username or password");
 				tfUname.setText("");
@@ -112,32 +116,16 @@ public class LoginPage {
 				return;
 			}
 			say("Login Successful");
-			student.setVisible(true);
+			StudentPage.open(student);
 			frameLogin.dispose();
-		} catch (SQLException e) {
-			Database.showError(frameLogin, e);
-		}
+		});
 	}
 
-	/** Returns the student's dashboard, or null if the ID or password is wrong. */
-	private StudentPage findStudent(String username, char[] password) throws SQLException {
-		return Database.query("SELECT * FROM Applicants WHERE studID = ?", rs -> {
-			if (!rs.next() || !Passwords.matches(password, rs.getString("studPass"))) {
-				return null;
-			}
-			if (Passwords.isPlainText(rs.getString("studPass"))) {
-				savePassword(username, password); // from the original app: replace it with a hash
-			}
-			return new StudentPage(
-					Names.lastFirst(rs.getString("lname"), rs.getString("fname"), rs.getString("mname")),
-					rs.getString("studID"), rs.getString("block"), rs.getString("type"), rs.getString("semester"),
-					Names.programYear(rs.getString("program"), rs.getString("yearlvl")),
-					rs.getString("program"), rs.getString("regStatus"));
-		}, username);
-	}
-
-	private static void savePassword(String studentID, char[] password) throws SQLException {
-		Database.update("UPDATE Applicants SET studPass = ? WHERE studID = ?", Passwords.hash(password), studentID);
+	private void openRegistration() {
+		Dialogs.attempt(frameLogin, () -> {
+			RegistrationPage.open(SettingsService.openTerm());
+			frameLogin.dispose();
+		});
 	}
 
 	private void sendCode() {
@@ -146,62 +134,28 @@ public class LoginPage {
 			say("Please enter your username/student ID");
 			return;
 		}
-		if (!Mailer.isConfigured()) {
-			say("Password recovery needs email, which is not set up. Please contact the registrar.");
-			return;
-		}
-		try {
-			String email = Database.query("SELECT email FROM Applicants WHERE studID = ?", rs -> rs.next() ? rs.getString(1) : null, username);
-			if (email == null) {
-				say("This username does not exist");
-				tfFPUsername.setText("");
-				tfFPUsername.requestFocus();
-				return;
-			}
-			String code = Passwords.randomCode();
-			Mailer.send(email, "Your Unique 5-digit code", "Here is your unique 5-digit code: " + code + ". It works for 10 minutes.\n\n"
-					+ "If you did not ask to reset your password, you can ignore this email.\n\n"
-					+ "Best regards,\n"
-					+ "Frances University");
-			studentID = username;
-			uniqueCode = code;
-			codeExpires = System.currentTimeMillis() + 10 * 60 * 1000;
-			codeTriesLeft = 5;
+		if (Dialogs.attempt(frameLogin, () -> reset.start(username))) {
 			tfFPUsername.setText("");
 			tfVerificationCode.setText("");
 			say("Please check your email for your unique 5-digit code.");
 			switchPanel(panel_4_1);
-		} catch (SQLException e) {
-			Database.showError(frameLogin, e);
-		} catch (MessagingException e) {
-			say("The email could not be sent. Please try again later.");
-			System.err.println(e.getMessage());
 		}
 	}
 
 	private void confirmCode() {
-		if (uniqueCode == null || System.currentTimeMillis() > codeExpires || codeTriesLeft <= 0) {
-			uniqueCode = null;
+		if (!reset.isActive()) {
 			say("This code no longer works. Please ask for a new one.");
 			switchPanel(panel_4);
 			return;
 		}
-		if (!tfVerificationCode.getText().trim().equals(uniqueCode)) {
-			codeTriesLeft--;
+		if (!reset.isCorrect(tfVerificationCode.getText().trim())) {
 			say("That code is not correct. Please try again.");
 			return;
 		}
 		char[] password = PasswordDialog.ask(frameLogin, "New password", "Your code is correct. Choose a new password.");
-		if (password == null) {
-			return;
-		}
-		try {
-			savePassword(studentID, password);
-			uniqueCode = null;
+		if (password != null && Dialogs.attempt(frameLogin, () -> reset.finish(password))) {
 			say("Your password was changed. You can now sign in.");
 			switchPanel(panel_3);
-		} catch (SQLException e) {
-			Database.showError(frameLogin, e);
 		}
 	}
 
@@ -527,9 +481,7 @@ public class LoginPage {
 		});
 		btnSignUp.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				
-				RegistrationPage.main(null);
-				frameLogin.dispose();
+				openRegistration();
 			}
 		});
 		btnSignUp.setBackground(new Color(250, 200, 0));

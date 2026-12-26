@@ -1,36 +1,16 @@
 package sers.ui;
 
-import sers.data.Database;
-import sers.service.Fees;
-import sers.service.Mailer;
-import sers.ui.parts.RoundedButton;
-import sers.ui.parts.RoundedPanel;
-import sers.ui.parts.Tables;
-import sers.util.Checks;
-import sers.util.Names;
-
-import java.awt.EventQueue;
-import java.util.List;
-
-import javax.swing.JFrame;
-import javax.swing.JPanel;
-import javax.swing.border.EmptyBorder;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Cursor;
-
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-
 import java.awt.Font;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
-
-import javax.swing.SwingConstants;
-import javax.swing.ImageIcon;
-import javax.swing.JComponent;
-
-import java.awt.event.ActionListener;
+import java.awt.Graphics;
+import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.print.PageFormat;
@@ -39,24 +19,48 @@ import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
 import java.sql.SQLException;
 import java.util.Date;
-import java.awt.Toolkit;
+import java.util.List;
+
+import javax.swing.ImageIcon;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
-import java.awt.CardLayout;
-import javax.swing.JSeparator;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
-import javax.swing.JTextField;
+import javax.swing.JSeparator;
 import javax.swing.JTable;
-import javax.swing.table.DefaultTableModel;
-
-
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
 import javax.swing.border.EtchedBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.JTextArea;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import javax.swing.ScrollPaneConstants;
-import javax.swing.JPasswordField;
+import javax.swing.table.DefaultTableModel;
+
+import sers.model.Balance;
+import sers.model.Course;
+import sers.model.EnrolledCourse;
+import sers.model.Enrollment;
+import sers.model.Student;
+import sers.model.Term;
+import sers.model.TermChoice;
+import sers.service.EnrollmentService;
+import sers.service.PaymentService;
+import sers.service.StudentService;
+import sers.ui.parts.Dialogs;
+import sers.ui.parts.HistoryDialog;
+import sers.ui.parts.NextTermDialog;
+import sers.ui.parts.RoundedButton;
+import sers.ui.parts.RoundedPanel;
+import sers.ui.parts.Tables;
+import sers.util.Checks;
+import sers.util.Names;
 
 public class StudentPage extends JFrame {
 
@@ -86,31 +90,15 @@ public class StudentPage extends JFrame {
 	JLabel lblAmountCreditDebit; 
 	JLabel lblAmountEwallet, lblPaymentStatus, lblStudIDCOR_1, lblNameCOR_1;
 	JLabel lblFullName, lblStudID, lblCourseYr, lblType, lblCollege;
-	String college, applicantCourseID;
 	JLabel lblDropProgram, lblDropSemester, lblDropCode, lblDropName, lblDropInstructor, lblDropUnits;
 	JTextArea taReason;
-	int totalFeesValue;
 	JScrollPane scrollPane_3;
 
-	/**
-	 * Launch the application.
-	 */
-	public static void main(String[] args) {
-		EventQueue.invokeLater(new Runnable() {
-			public void run() {
-				try {
-					StudentPage frame = new StudentPage("Student Name", "Student ID", "Block", "Type", "Semester", "ProgramYear", "Program", "");
-					frame.setVisible(true);
-				} catch (Exception e) {
-					e.printStackTrace();
-				}
-			}
-		});
-	}
-
-	
-	private final String studentID, regStatus;
-	private String fullname;
+	private Student student;
+	private final List<Enrollment> semesters; // newest first
+	private final Enrollment enrollment; // the semester on screen
+	private List<EnrolledCourse> courses = List.of(); // the items behind the Enrolled Courses table
+	private EnrolledCourse dropping; // the course on the drop form
 	private RoundedButton btnProceed;
 	private JTextField tfCreditAmount;
 	private JPasswordField passwordField;
@@ -175,202 +163,171 @@ public class StudentPage extends JFrame {
         }
     }
 	
-	private static final String MY_COURSES = "FROM Courses AS c "
-			+ "JOIN Applicant_Courses AS ac ON c.courseID = ac.courseID "
-			+ "JOIN Applicants AS a ON ac.applicantID = a.applicantID WHERE a.studID = ? ";
-
-	public void loadSched() {
-		load(tableSched, "SELECT c.courseCode, c.courseName, c.instructor, c.dow, c.time, c.room " + MY_COURSES
-				+ "AND ac.courseStatus <> 'Dropped' ORDER BY c.courseID",
-				"courseCode", "courseName", "instructor", "dow", "time", "room");
+	private boolean attempt(Dialogs.Task task) {
+		return Dialogs.attempt(this, task);
 	}
 
-	public void loadEC() {
-		load(tableEC, "SELECT ac.applicant_courseID, a.applicantID, c.courseID, c.courseCode, c.courseName, c.yearlvl, c.semester, "
-				+ "c.instructor, c.units, CONCAT(c.dow, ' - (', c.time, ' ', c.room, ')') AS schedule, ac.courseStatus, c.program "
-				+ MY_COURSES + "ORDER BY c.courseID",
-				"applicant_courseID", "applicantID", "courseID", "courseCode", "courseName", "yearlvl", "semester",
-				"instructor", "units", "schedule", "courseStatus", "program");
-		Tables.hide(tableEC, 0, 1, 2, 11);
+	/** Opens the dashboard on the student's newest semester. */
+	public static void open(Student student) throws SQLException {
+		List<Enrollment> semesters = EnrollmentService.ofStudent(student.id());
+		new StudentPage(student, semesters, semesters.get(0)).setVisible(true);
 	}
 
-	/** Fills the assessment of fees and the certificate of registration, which list the same courses. */
-	public void loadStudentFees() {
-		for (JTable table : List.of(tableStudentFees, table_1)) {
-			load(table, "SELECT c.courseCode, c.courseName, c.yearlvl, c.units, c.fees " + MY_COURSES
-					+ "AND ac.courseStatus <> 'Dropped' ORDER BY c.courseID",
-					"courseCode", "courseName", "yearlvl", "units", "fees");
-		}
+	private void showSemester(Enrollment semester) {
+		new StudentPage(student, semesters, semester).setVisible(true);
+		dispose();
 	}
 
-	private void load(JTable table, String sql, String... columns) {
-		try {
-			Tables.fill(table, sql, List.of(studentID), columns);
-		} catch (SQLException e) {
-			Database.showError(this, e);
-		}
+	/** Fills the schedule, the course list, the assessment of fees and the certificate of registration. */
+	public void loadCourses() {
+		attempt(() -> {
+			courses = EnrollmentService.courses(enrollment.id());
+			List<EnrolledCourse> kept = courses.stream().filter(c -> !c.isDropped()).toList();
+			Tables.fill(tableEC, courses, c -> new Object[] { c.course().code(), c.course().name(), c.course().yearLevel(),
+					c.course().semester(), c.course().instructor(), c.course().units(), c.course().schedule(), c.status() });
+			Tables.fill(tableSched, kept, c -> new Object[] { c.course().code(), c.course().name(), c.course().instructor(),
+					c.course().day(), c.course().time(), c.course().room() });
+			for (JTable table : List.of(tableStudentFees, table_1)) {
+				Tables.fill(table, kept, c -> new Object[] { c.course().code(), c.course().name(), c.course().yearLevel(),
+						c.course().units(), c.fee() });
+			}
+		});
 	}
 
 	/** Refreshes the amount still owed everywhere it is shown. */
-	public void loadInitial_TotalPayment() {
-		try {
-			Fees.Balance balance = Fees.balance(studentID);
-			totalFeesValue = balance.due();
-			DefaultTableModel dtm = (DefaultTableModel) table_2.getModel();
-			dtm.setRowCount(0);
-			dtm.addRow(new Object[] { balance.initialPayment(), Fees.MISCELLANEOUS, totalFeesValue });
-			table_2.setRowHeight(43);
-		} catch (SQLException e) {
-			Database.showError(this, e);
-			btnProceed.setEnabled(false);
-			return;
-		}
-		lblAmountCreditDebit.setText(String.valueOf(Math.max(0, totalFeesValue)));
-		lblAmountEwallet.setText(String.valueOf(Math.max(0, totalFeesValue)));
+	public void loadBalance() {
+		btnProceed.setEnabled(false);
+		attempt(() -> {
+			Balance balance = PaymentService.balance(enrollment.id());
+			Tables.fill(table_2, List.of(balance), b -> new Object[] { b.paid(), PaymentService.MISCELLANEOUS, b.due() });
+			lblAmountCreditDebit.setText(String.valueOf(balance.due()));
+			lblAmountEwallet.setText(String.valueOf(balance.due()));
+			btnProceed.setEnabled(balance.due() > 0 && enrollment.isEnrolled());
 
-		boolean rejected = "Rejected".equals(regStatus);
-		btnProceed.setEnabled(totalFeesValue > 0 && !rejected);
-		if (rejected) {
-			lblPaymentStatus.setText("PAYMENT STATUS: NOT NEEDED");
-		} else if (totalFeesValue > 0) {
-			lblPaymentStatus.setText("PAYMENT STATUS: PENDING");
-		} else if (totalFeesValue == 0) {
-			lblPaymentStatus.setText("PAYMENT STATUS: COMPLETED!");
-		} else {
-			lblPaymentStatus.setText("PAYMENT STATUS: OVERPAID BY " + -totalFeesValue);
-		}
+			String status;
+			if (enrollment.isRejected()) {
+				status = balance.refund() > 0 ? "REFUND OF " + balance.refund() + " DUE" : "NOT NEEDED";
+			} else if (enrollment.isWaiting()) {
+				status = "AFTER APPROVAL";
+			} else if (balance.due() > 0) {
+				status = "PENDING";
+			} else {
+				status = balance.refund() > 0 ? "OVERPAID BY " + balance.refund() : "COMPLETED!";
+			}
+			lblPaymentStatus.setText("PAYMENT STATUS: " + status);
+		});
 	}
 
 	private void openProfileForm() {
-		try {
-			Database.query("SELECT fname, mname, lname, dob, email, phone FROM Applicants WHERE studID = ?", rs -> {
-				if (rs.next()) {
-					textField_1.setText(rs.getString("fname"));
-					textField_2.setText(rs.getString("mname"));
-					textField_3.setText(rs.getString("lname"));
-					textField_4.setText(rs.getString("dob"));
-					textField_6.setText(rs.getString("email"));
-					textField_7.setText(rs.getString("phone"));
-				}
-				return null;
-			}, studentID);
+		attempt(() -> {
+			student = StudentService.find(student.studentID());
+			textField_1.setText(student.firstName());
+			textField_2.setText(student.middleName());
+			textField_3.setText(student.lastName());
+			textField_4.setText(student.birthDate());
+			textField_6.setText(student.email());
+			textField_7.setText(student.phone());
 			switchPanel(panel_4_3);
-		} catch (SQLException e) {
-			Database.showError(this, e);
-		}
+		});
 	}
 
 	private void saveProfile() {
-		String fname = textField_1.getText().trim();
-		String mname = textField_2.getText().trim();
-		String lname = textField_3.getText().trim();
-		String dob = textField_4.getText().trim();
-		String email = textField_6.getText().trim();
-		String phone = textField_7.getText().trim();
-
-		if (Checks.anyBlank(fname, lname, dob, email, phone)) {
-			say("Please fill in every field. Only the middle name may be empty.");
-			return;
-		}
-		if (Checks.age(dob) < 0) {
-			say("Date of Birth must be a real date in MM/dd/yyyy format.");
-			return;
-		}
-		if (!Checks.isEmail(email)) {
-			say("Invalid email address");
-			return;
-		}
-		try {
-			Database.update("UPDATE Applicants SET fname = ?, mname = ?, lname = ?, dob = ?, age = ?, email = ?, phone = ? WHERE studID = ?",
-					fname, mname, lname, dob, String.valueOf(Checks.age(dob)), email, phone, studentID);
-			fullname = Names.lastFirst(lname, fname, mname);
-			lblFullName.setText(fullname.toUpperCase());
-			lblNameCOR_1.setText(fullname.toUpperCase());
+		Student typed = new Student(student.id(), student.studentID(), textField_1.getText().trim(), textField_2.getText().trim(),
+				textField_3.getText().trim(), textField_4.getText().trim(), textField_6.getText().trim(), textField_7.getText().trim(),
+				student.program());
+		if (attempt(() -> StudentService.saveProfile(typed))) {
+			student = typed;
+			lblFullName.setText(student.lastFirst().toUpperCase());
+			lblNameCOR_1.setText(student.lastFirst().toUpperCase());
 			say("Information UPDATED successfully.");
 			switchPanel(panel_4);
-		} catch (SQLException e) {
-			Database.showError(this, e);
 		}
 	}
 
 	private void openDropForm() {
-		if (!Tables.hasSelection(tableEC)) {
+		EnrolledCourse selected = Tables.selected(tableEC, courses);
+		if (selected == null) {
 			say("Please select a course first.");
-		} else if (!Tables.selected(tableEC, 10).equals("Active")) {
-			say("Please select an Active course only.");
-		} else {
-			applicantCourseID = Tables.selected(tableEC, 0);
-			lblDropProgram.setText(Tables.selected(tableEC, 11));
-			lblDropSemester.setText(Tables.selected(tableEC, 6));
-			lblDropCode.setText(Tables.selected(tableEC, 3));
-			lblDropName.setText(Tables.selected(tableEC, 4));
-			lblDropInstructor.setText(Tables.selected(tableEC, 7));
-			lblDropUnits.setText(Tables.selected(tableEC, 8));
+			return;
+		}
+		attempt(() -> {
+			EnrollmentService.checkCanDrop(selected.id());
+			dropping = selected;
+			Course course = selected.course();
+			lblDropProgram.setText(course.program());
+			lblDropSemester.setText(course.semester());
+			lblDropCode.setText(course.code());
+			lblDropName.setText(course.name());
+			lblDropInstructor.setText(course.instructor());
+			lblDropUnits.setText(String.valueOf(course.units()));
 			taReason.setText("");
 			switchPanel(panel_4_1_1);
-		}
+		});
 	}
 
 	private void submitDropRequest() {
-		String reason = taReason.getText().trim();
-		if (reason.isEmpty() || reason.length() > 255) {
-			say(reason.isEmpty() ? "Please write a reason." : "Please keep the reason under 255 characters.");
-			return;
-		}
-		try {
-			Database.update("UPDATE Applicant_Courses SET courseStatus = 'Drop Request', dropreason = ? "
-					+ "WHERE applicant_courseID = ? AND courseStatus = 'Active'", reason, Integer.valueOf(applicantCourseID));
-			loadEC();
+		if (attempt(() -> EnrollmentService.requestDrop(dropping.id(), taReason.getText()))) {
+			loadCourses();
 			say("Request submitted successfully.");
 			switchPanel(panel_4_1);
-		} catch (SQLException e) {
-			Database.showError(this, e);
+		}
+	}
+
+	private void openCertificate() {
+		if (enrollment.isEnrolled()) {
+			switchPanel(panel_4_4);
+		} else {
+			say("Your Certificate of Registration will be ready once your enrollment is approved.");
 		}
 	}
 
 	/** Pretend payment: card and account details are only checked for being filled in, never saved. */
-	private void pay(JTextField amountField, JTextField... details) {
+	private void pay(String method, JTextField amountField, JTextField... details) {
 		for (JTextField field : details) {
 			if (field.getDocument().getLength() == 0) {
 				say("Please input all text fields.");
 				return;
 			}
 		}
-		int amount = Checks.amount(amountField.getText());
-		try {
-			boolean paid = Fees.payInFull(studentID, amount);
-			loadInitial_TotalPayment();
-			if (!paid) {
-				say("Please pay the required amount: Php " + Math.max(0, totalFeesValue) + ".");
-				return;
-			}
-			String email = Database.query("SELECT email FROM Applicants WHERE studID = ?", rs -> rs.next() ? rs.getString(1) : "", studentID);
-			Mailer.sendInBackground(email, "Payment Confirmation - Successful Payment", "Dear " + fullname + ", \n"
-					+ "We are pleased to inform you that your payment has been successfully processed. \n\n"
-					+ "Payment Details:\n\n"
-					+ "Amount Paid: Php " + amount + "\n\n"
-					+ "Your payment has been successfully credited, and your account is now updated. If you have any further questions or need assistance, feel free to reach out to our support team. \n\n"
-					+ "Thank you for your prompt payment! \n\n"
-					+ "Best regards,\n"
-					+ "Frances University");
+		int[] due = new int[1];
+		boolean paid = attempt(() -> due[0] = PaymentService.pay(enrollment.id(), Checks.amount(amountField.getText()), method));
+		loadBalance();
+		if (paid) {
 			amountField.setText("");
 			for (JTextField field : details) {
 				field.setText("");
 			}
-			say("Payment successful!" + (Mailer.isConfigured() ? " We will send you an email shortly." : ""));
+			say("Payment successful!" + (due[0] > 0 ? " You still need to pay Php " + due[0] + "." : " Your fees are fully paid."));
 			switchPanel(panel_4);
-		} catch (SQLException e) {
-			Database.showError(this, e);
 		}
+	}
+
+	/** Enrolls a returning student in the semester that is open now. */
+	private void enrollAgain() {
+		attempt(() -> {
+			TermChoice choice = NextTermDialog.ask(this, EnrollmentService.nextTerm(student.id()));
+			if (choice == null) {
+				return;
+			}
+			EnrollmentService.enrollAgain(student.id(), choice.type(), choice.block());
+			say("Your enrollment was submitted. Please wait for it to be approved.");
+			open(student);
+			dispose();
+		});
 	}
 
 	/**
 	 * Create the frame.
 	 */
-	public StudentPage(String fullname, String studentID, String block, String type, String semester, String programYear, String program, String regStatus) {
-		this.fullname = fullname;
-		this.studentID = studentID;
-		this.regStatus = regStatus;
+	public StudentPage(Student student, List<Enrollment> semesters, Enrollment enrollment) {
+		this.student = student;
+		this.semesters = semesters;
+		this.enrollment = enrollment;
+		String fullname = student.lastFirst();
+		String studentID = student.studentID();
+		String program = enrollment.program();
+		String programYear = Names.programYear(program, enrollment.yearLevel());
+		String semester = enrollment.term().semester();
 		setIconImage(Toolkit.getDefaultToolkit().getImage(StudentPage.class.getResource("/images/logo.png")));
 		setTitle("Frances University (Student Dashboard)");
 		setResizable(false);
@@ -570,7 +527,7 @@ public class StudentPage extends JFrame {
 		panel_8.add(lblStudID);
 		lblStudID.setFont(new Font("Bookman Old Style", Font.BOLD, 15));
 		
-		JLabel lblSemester = new JLabel(semester.toUpperCase() + " AY 2024-2025");
+		JLabel lblSemester = new JLabel(semester.toUpperCase() + " AY " + enrollment.term().schoolYear());
 		lblSemester.setForeground(new Color(0, 0, 0));
 		lblSemester.setBounds(455, 13, 314, 25);
 		panel_8.add(lblSemester);
@@ -584,18 +541,35 @@ public class StudentPage extends JFrame {
 		
 		JLabel lblEnrolled = new JLabel("ENROLLED");
 		lblEnrolled.setForeground(new Color(0, 128, 0));
-		if ("Rejected".equals(regStatus)) {
+		if (enrollment.isRejected()) {
 			lblEnrolled.setText("REJECTED");
 			lblEnrolled.setForeground(new Color(178, 34, 34));
-		} else if (!"Enrolled".equals(regStatus)) {
+		} else if (enrollment.isWaiting()) {
 			lblEnrolled.setText("PENDING");
 			lblEnrolled.setForeground(new Color(184, 110, 0));
 		}
 		lblEnrolled.setBounds(455, 127, 132, 25);
 		panel_8.add(lblEnrolled);
+		
+		if (enrollment.note() != null) {
+			JLabel lblNote = new JLabel(enrollment.note());
+			lblNote.setToolTipText(enrollment.note());
+			lblNote.setFont(new Font("Bookman Old Style", Font.PLAIN, 13));
+			lblNote.setBounds(570, 127, 360, 25);
+			panel_8.add(lblNote);
+		}
+		
+		if (semesters.size() > 1) {
+			JComboBox<Term> cbSemesters = new JComboBox<>(semesters.stream().map(Enrollment::term).toArray(Term[]::new));
+			cbSemesters.setSelectedIndex(semesters.indexOf(enrollment));
+			cbSemesters.setFont(new Font("Tahoma", Font.PLAIN, 13));
+			cbSemesters.setBounds(770, 14, 205, 26);
+			cbSemesters.addActionListener(e -> showSemester(semesters.get(cbSemesters.getSelectedIndex())));
+			panel_9_4.add(cbSemesters);
+		}
 		lblEnrolled.setFont(new Font("Bookman Old Style", Font.BOLD, 15));
 		
-		lblType = new JLabel(type.toUpperCase());
+		lblType = new JLabel(enrollment.type().toUpperCase());
 		lblType.setForeground(new Color(0, 0, 0));
 		lblType.setFont(new Font("Bookman Old Style", Font.BOLD, 15));
 		lblType.setBounds(30, 127, 300, 25);
@@ -607,7 +581,7 @@ public class StudentPage extends JFrame {
 		lblCollege.setBounds(455, 51, 480, 25);
 		panel_8.add(lblCollege);
 		
-		JLabel lblBlock = new JLabel(block);
+		JLabel lblBlock = new JLabel(enrollment.block());
 		lblBlock.setForeground(Color.BLACK);
 		lblBlock.setFont(new Font("Bookman Old Style", Font.BOLD, 15));
 		lblBlock.setBounds(30, 89, 300, 25);
@@ -662,7 +636,7 @@ public class StudentPage extends JFrame {
 			@Override
 			public void mouseClicked(MouseEvent e) {
 				panel_9_1.setBackground(new Color(161, 137, 131, 150));
-				switchPanel(panel_4_4);
+				openCertificate();
 			}
 			@Override
 			public void mouseEntered(MouseEvent e) {
@@ -724,7 +698,7 @@ public class StudentPage extends JFrame {
 		panel_9_2.add(lblNewLabel_4_2);
 		
 		JPanel panel_9_5 = new RoundedPanel(20);
-		panel_9_5.setBounds(188, 390, 300, 100);
+		panel_9_5.setBounds(25, 390, 300, 100);
 		panel_9_4.add(panel_9_5);
 		panel_9_5.addMouseListener(new MouseAdapter() {
 			@Override
@@ -758,7 +732,7 @@ public class StudentPage extends JFrame {
 		panel_9_5.add(lblNewLabel_4_5);
 		
 		JPanel panel_9_3 = new RoundedPanel(20);
-		panel_9_3.setBounds(513, 390, 300, 100);
+		panel_9_3.setBounds(350, 390, 300, 100);
 		panel_9_4.add(panel_9_3);
 		panel_9_3.addMouseListener(new MouseAdapter() {
 			@Override
@@ -790,6 +764,39 @@ public class StudentPage extends JFrame {
 		lblNewLabel_4_3.setFont(new Font("Bookman Old Style", Font.BOLD, 13));
 		lblNewLabel_4_3.setBounds(105, 25, 185, 50);
 		panel_9_3.add(lblNewLabel_4_3);
+		
+		JPanel panelNextTerm = new RoundedPanel(20);
+		panelNextTerm.setBounds(675, 390, 300, 100);
+		panelNextTerm.setBackground(new Color(161, 137, 131, 150));
+		panelNextTerm.setLayout(null);
+		panel_9_4.add(panelNextTerm);
+		panelNextTerm.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseClicked(MouseEvent e) {
+				enrollAgain();
+			}
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				panelNextTerm.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+				panelNextTerm.setBackground(new Color(161, 137, 131, 250));
+			}
+			@Override
+			public void mouseExited(MouseEvent e) {
+				panelNextTerm.setBackground(new Color(161, 137, 131, 150));
+			}
+		});
+		
+		JLabel lblNextTermIcon = new JLabel("");
+		lblNextTermIcon.setIcon(new ImageIcon(StudentPage.class.getResource("/images/icons/schedule.png")));
+		lblNextTermIcon.setHorizontalAlignment(SwingConstants.CENTER);
+		lblNextTermIcon.setBounds(10, 11, 78, 78);
+		panelNextTerm.add(lblNextTermIcon);
+		
+		JLabel lblNextTerm = new JLabel("Enroll for New Semester");
+		lblNextTerm.setForeground(new Color(255, 255, 255));
+		lblNextTerm.setFont(new Font("Bookman Old Style", Font.BOLD, 13));
+		lblNextTerm.setBounds(105, 25, 185, 50);
+		panelNextTerm.add(lblNextTerm);
 		
 		JSeparator separator_4_2 = new JSeparator();
 		separator_4_2.setForeground(new Color(91, 44, 0));
@@ -940,7 +947,7 @@ public class StudentPage extends JFrame {
 			new Object[][] {
 			},
 			new String[] {
-				"applicantCourseID", "applicantID", "courseID", "Course Code", "Course Name", "Year Level", "Semester", "Instructor", "Units", "Schedule", "Course Status", "Program"
+				"Course Code", "Course Name", "Year Level", "Semester", "Instructor", "Units", "Schedule", "Course Status"
 			}
 		));
 		scrollPane.setViewportView(tableEC);
@@ -1051,6 +1058,15 @@ public class StudentPage extends JFrame {
 		btnBack_1.setBounds(42, 73, 105, 31);
 		panel_4_2.add(btnBack_1);
 		
+		RoundedButton btnHistory = new RoundedButton("Payment History");
+		btnHistory.addActionListener(e -> attempt(() -> HistoryDialog.show(this, PaymentService.history(student.id()))));
+		btnHistory.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		btnHistory.setForeground(Color.WHITE);
+		btnHistory.setFont(new Font("Book Antiqua", Font.BOLD, 14));
+		btnHistory.setBackground(new Color(91, 44, 0));
+		btnHistory.setBounds(732, 73, 200, 31);
+		panel_4_2.add(btnHistory);
+		
 		btnProceed = new RoundedButton("Next");
 		btnProceed.addMouseListener(new MouseAdapter() {
 			@Override
@@ -1086,7 +1102,7 @@ public class StudentPage extends JFrame {
 			new Object[][] {
 			},
 			new String[] {
-				"Initial Payment (Php)", "Miscellaneous Fees (Php)", "Total Fees (Php)"
+				"Paid So Far (Php)", "Miscellaneous Fees (Php)", "Still to Pay (Php)"
 			}
 		));
 		table_2.setBorder(new EtchedBorder(EtchedBorder.LOWERED, null, null));
@@ -2105,7 +2121,7 @@ public class StudentPage extends JFrame {
 		tfCreditAmount.setBounds(500, 231, 280, 31);
 		panel_credit.add(tfCreditAmount);
 		
-		JLabel lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_3_1 = new JLabel("Full Payment");
+		JLabel lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_3_1 = new JLabel("Full or partial payment");
 		lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_3_1.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_3_1.setForeground(Color.WHITE);
 		lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_3_1.setFont(new Font("Book Antiqua", Font.PLAIN, 16));
@@ -2126,7 +2142,7 @@ public class StudentPage extends JFrame {
 		});
 		btnPay_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				pay(tfCreditAmount, textField_8, textField_9, textField_10, passwordField);
+				pay("Credit/debit card", tfCreditAmount, textField_8, textField_9, textField_10, passwordField);
 			}
 		});
 		btnPay_1.setText("Pay");
@@ -2220,7 +2236,7 @@ public class StudentPage extends JFrame {
 		lblNewLabel_4_1_1_1_1_1_1_1_2_4_2.setBounds(259, 211, 330, 20);
 		panel_ewallet.add(lblNewLabel_4_1_1_1_1_1_1_1_2_4_2);
 		
-		JLabel lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_2 = new JLabel("Full Payment");
+		JLabel lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_2 = new JLabel("Full or partial payment");
 		lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_2.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_2.setForeground(Color.WHITE);
 		lblNewLabel_4_1_1_1_1_1_1_1_2_4_1_2.setFont(new Font("Book Antiqua", Font.PLAIN, 16));
@@ -2241,7 +2257,7 @@ public class StudentPage extends JFrame {
 		});
 		btnEnter_1.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				pay(tfEwalletAmount, textField_13);
+				pay("E-wallet", tfEwalletAmount, textField_13);
 			}
 		});
 		btnEnter_1.setText("Enter");
@@ -2349,9 +2365,7 @@ public class StudentPage extends JFrame {
 		passwordField.setBounds(230, 350, 160, 30);
 		panel_credit.add(passwordField);
 
-		loadEC();
-		loadSched();
-		loadStudentFees();
-		loadInitial_TotalPayment();
+		loadCourses();
+		loadBalance();
 	}
 }

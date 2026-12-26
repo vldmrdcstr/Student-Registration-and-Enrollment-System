@@ -1,5 +1,5 @@
 -- Frances University SERS: complete database structure for a NEW, empty database.
--- Already have the original FinalProjectOOP database? Run upgrade_original.sql instead.
+-- Already have an older database? Run the upgrade files instead (see README).
 -- Afterwards run courses.sql to add the programs and the course list.
 
 BEGIN;
@@ -7,6 +7,18 @@ BEGIN;
 CREATE TABLE programs (
     program VARCHAR(255) PRIMARY KEY
 );
+
+-- One row: which semester students can enroll in now, and the rules for it.
+CREATE TABLE settings (
+    id         INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    schoolyear VARCHAR(9)  NOT NULL,             -- '2024-2025'
+    semester   VARCHAR(20) NOT NULL CHECK (semester IN ('1st Semester', '2nd Semester')),
+    opens      DATE,                             -- empty = no limit
+    closes     DATE,
+    dropuntil  DATE,
+    maxunits   INTEGER NOT NULL DEFAULT 25 CHECK (maxunits > 0)
+);
+INSERT INTO settings (schoolyear, semester) VALUES ('2024-2025', '1st Semester');
 
 CREATE TABLE courses (
     courseid         SERIAL PRIMARY KEY,
@@ -18,12 +30,14 @@ CREATE TABLE courses (
     instructor       VARCHAR(100),
     units            INTEGER,
     dow              VARCHAR(100),   -- day of the week
-    time             VARCHAR(100),
+    time             VARCHAR(100),   -- '08:00 AM - 10:00 AM'
     room             VARCHAR(100),
     fees             INTEGER,        -- 250 per unit
-    enrollmentstatus VARCHAR(100) DEFAULT 'Offered'
+    enrollmentstatus VARCHAR(100) DEFAULT 'Offered',  -- Offered or Closed
+    slots            INTEGER NOT NULL DEFAULT 40 CHECK (slots > 0)
 );
 
+-- The person. What they enroll in each semester is in enrollments.
 CREATE TABLE applicants (
     applicantid  SERIAL PRIMARY KEY,
     fname        VARCHAR(100),
@@ -47,31 +61,53 @@ CREATE TABLE applicants (
     schadd       VARCHAR(255),
     schemail     VARCHAR(255),
     schphone     VARCHAR(50),
-    type         VARCHAR(50),        -- 'Regular' or 'Irregular'
-    yearlvl      VARCHAR(100),       -- '1st Year (Freshman)' ...
     program      VARCHAR(255) REFERENCES programs (program),
-    block        VARCHAR(50),
-    semester     VARCHAR(100),
-    inpayment    INTEGER DEFAULT 0,  -- paid while registering
-    finalpayment INTEGER DEFAULT 0,  -- total paid afterwards
     studid       VARCHAR(20) UNIQUE, -- filled in by the trigger below
-    studpass     VARCHAR(255),       -- salted hash, never the password itself
-    regstatus    VARCHAR(20)         -- Pending, Course Pending, Enrolled, Rejected
+    studpass     VARCHAR(255)        -- salted hash, never the password itself
+);
+
+-- One row per student per semester.
+CREATE TABLE enrollments (
+    enrollmentid SERIAL PRIMARY KEY,
+    applicantid  INTEGER NOT NULL REFERENCES applicants (applicantid),
+    schoolyear   VARCHAR(9)   NOT NULL,
+    semester     VARCHAR(20)  NOT NULL,
+    yearlvl      VARCHAR(100) NOT NULL,  -- '1st Year (Freshman)' ...
+    type         VARCHAR(50)  NOT NULL,  -- Regular or Irregular
+    block        VARCHAR(50),
+    status       VARCHAR(20)  NOT NULL
+                 CHECK (status IN ('Pending', 'Course Pending', 'Enrolled', 'Rejected')),
+    note         VARCHAR(255),           -- why it was rejected
+    requested    DATE DEFAULT CURRENT_DATE,
+    CONSTRAINT enrollments_once_per_term UNIQUE (applicantid, schoolyear, semester)
 );
 
 CREATE TABLE applicant_courses (
     applicant_courseid SERIAL PRIMARY KEY,
-    applicantid        INTEGER REFERENCES applicants (applicantid),
-    courseid           INTEGER REFERENCES courses (courseid),
+    courseid           INTEGER NOT NULL REFERENCES courses (courseid),
     coursestatus       VARCHAR(50) DEFAULT 'Active',  -- Active, Drop Request, Dropped
     dropreason         VARCHAR(255),
-    CONSTRAINT applicant_courses_once UNIQUE (applicantid, courseid)
+    enrollmentid       INTEGER NOT NULL REFERENCES enrollments (enrollmentid),
+    fee                INTEGER NOT NULL,  -- price when enrolled, so later price changes do not alter old bills
+    CONSTRAINT applicant_courses_once UNIQUE (enrollmentid, courseid)
+);
+
+-- Every payment. A refund is a negative amount.
+CREATE TABLE payments (
+    paymentid    SERIAL PRIMARY KEY,
+    enrollmentid INTEGER NOT NULL REFERENCES enrollments (enrollmentid),
+    amount       INTEGER NOT NULL CHECK (amount <> 0),
+    method       VARCHAR(50) NOT NULL,
+    paid_on      TIMESTAMP DEFAULT CURRENT_TIMESTAMP  -- empty for payments made before this was recorded
 );
 
 CREATE TABLE admins (
     username      VARCHAR(50) PRIMARY KEY,
     password_hash VARCHAR(255) NOT NULL
 );
+
+CREATE INDEX applicant_courses_course ON applicant_courses (courseid);
+CREATE INDEX payments_enrollment ON payments (enrollmentid);
 
 -- Gives every new applicant a random, unused student ID such as 42-31877.
 CREATE FUNCTION before_insert_applicant() RETURNS trigger LANGUAGE plpgsql AS $$
