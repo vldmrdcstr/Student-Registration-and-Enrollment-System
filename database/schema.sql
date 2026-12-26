@@ -130,6 +130,20 @@ CREATE TABLE admins (
     password_hash VARCHAR(255) NOT NULL
 );
 
+-- Who changed what, and when. The names are kept as they were that day.
+CREATE TABLE activity (
+    activityid BIGSERIAL PRIMARY KEY,
+    happened   TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    role       VARCHAR(20) NOT NULL CHECK (role IN ('Administrator', 'Teacher', 'Student')),
+    who        TEXT NOT NULL,         -- the person who did it
+    account    TEXT NOT NULL,         -- their username or student ID
+    kind       VARCHAR(20) NOT NULL,  -- "Grades", "Payments" and so on, see Activity.java
+    action     TEXT NOT NULL,
+    about      TEXT NOT NULL,         -- the student, course or teacher it was done to
+    code       TEXT NOT NULL,         -- their student ID, course code or username
+    details    TEXT NOT NULL          -- one "Label: value" on each line
+);
+
 CREATE INDEX applicant_courses_course ON applicant_courses (courseid);
 CREATE INDEX payments_enrollment ON payments (enrollmentid);
 
@@ -149,5 +163,15 @@ $$;
 
 CREATE TRIGGER before_insert_applicant BEFORE INSERT ON applicants
     FOR EACH ROW EXECUTE FUNCTION before_insert_applicant();
+
+-- Entries can be added, but not changed or deleted, so nobody can quietly rewrite what happened.
+CREATE FUNCTION keep_activity() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'The activity log cannot be changed or deleted.';
+END;
+$$;
+
+CREATE TRIGGER keep_activity BEFORE UPDATE OR DELETE ON activity
+    FOR EACH STATEMENT EXECUTE FUNCTION keep_activity();
 
 COMMIT;

@@ -15,12 +15,15 @@ import sers.data.PaymentData;
 import sers.data.SettingsData;
 import sers.data.StudentData;
 import sers.model.AcademicRecord;
+import sers.model.Activity;
 import sers.model.Course;
 import sers.model.Enrollment;
 import sers.model.Filter;
 import sers.model.Login;
 import sers.model.Student;
 import sers.model.Term;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 import sers.util.Checks;
 import sers.util.Names;
 
@@ -138,6 +141,8 @@ public final class RegistrationService {
 						PaymentData.balance(con, enrollmentID, PaymentService.MISCELLANEOUS).charges());
 				PaymentData.add(con, enrollmentID, payment, "Initial payment");
 			}
+			ActivityLog.add(con, By.student(student), Activity.ENROLLMENT, "Applied", student,
+					ActivityLog.lines(EnrollmentData.find(con, enrollmentID)).add("Initial payment", payment > 0 ? Names.money(payment) : "None"));
 			return student.studentID();
 		});
 		return new Login(studentID, password);

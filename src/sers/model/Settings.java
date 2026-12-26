@@ -9,6 +9,11 @@ public record Settings(Term term, LocalDate opens, LocalDate closes, LocalDate d
 
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH);
 
+	/** "June 5, 2026", or empty if there is no limit. */
+	public static String day(LocalDate date) {
+		return date == null ? "" : DATE.format(date);
+	}
+
 	/** Why nobody can enroll on this day, or null if enrollment is open. */
 	public String closedReason(LocalDate day) {
 		if (opens != null && day.isBefore(opens)) {

@@ -22,7 +22,7 @@ public final class SettingsData {
 
 	/** Fails if the newest upgrade file was not run yet. */
 	public static void checkVersion(Connection con) throws SQLException {
-		Database.number(con, "SELECT COUNT(*) FROM teachers");
+		Database.number(con, "SELECT COUNT(*) FROM activity WHERE activityid = 0");
 	}
 
 	public static void save(Connection con, Settings s) throws SQLException {

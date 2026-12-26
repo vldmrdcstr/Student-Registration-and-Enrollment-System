@@ -70,6 +70,7 @@ public final class ListTable<T> extends JTable {
 	private List<T> items = List.of();
 	private Rows rows;
 	private TableRowSorter<TableModel> sorter;
+	private Function<T, String> hidden = item -> "";
 	private Runnable opened = () -> { };
 	private Runnable changed = () -> { };
 	private boolean refreshing; // true while the rows are replaced, so nobody reacts to half of it
@@ -168,11 +169,18 @@ public final class ListTable<T> extends JTable {
 		for (int i = 0; i < columns.size(); i++) {
 			sorter.setComparator(i, (a, b) -> a instanceof Number x && b instanceof Number y
 					? Double.compare(x.doubleValue(), y.doubleValue())
+					: a instanceof Comparable<?> && !(a instanceof String) && b != null && a.getClass() == b.getClass() ? inOrder(a, b)
 					: String.valueOf(a).compareToIgnoreCase(String.valueOf(b)));
 		}
 		setRowSorter(sorter);
 		weigh();
 		return this;
+	}
+
+	/** For values that know their own order, such as dates. Both have the same class. */
+	@SuppressWarnings("unchecked")
+	private static int inOrder(Object a, Object b) {
+		return ((Comparable<Object>) a).compareTo(b);
 	}
 
 	private void weigh() {
@@ -184,6 +192,12 @@ public final class ListTable<T> extends JTable {
 				removeColumn(shown);
 			}
 		}
+	}
+
+	/** Text that search() looks in too, although no column shows it. */
+	public ListTable<T> alsoSearch(Function<T, String> text) {
+		hidden = text;
+		return this;
 	}
 
 	/** What a double-click or Enter does. */
@@ -210,7 +224,7 @@ public final class ListTable<T> extends JTable {
 		changed.run();
 	}
 
-	/** Shows only items that contain the text in one of the columns, in any letter case. */
+	/** Shows only items that contain the text in one of the columns or in alsoSearch(), in any letter case. */
 	public void search(String text) {
 		String wanted = text.trim().toLowerCase(Locale.ENGLISH);
 		T before = selected();
@@ -220,7 +234,7 @@ public final class ListTable<T> extends JTable {
 			public boolean include(Entry<? extends TableModel, ? extends Integer> entry) {
 				T item = items.get(entry.getIdentifier());
 				return columns.stream().anyMatch(c -> has(c.value().apply(item), wanted)
-						|| c.below() != null && has(c.below().apply(item), wanted));
+						|| c.below() != null && has(c.below().apply(item), wanted)) || has(hidden.apply(item), wanted);
 			}
 		});
 		select(before, 0);

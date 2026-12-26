@@ -44,6 +44,7 @@ abstract class RulesTestBase {
 		sql("DELETE FROM admins WHERE username = 'principal'");
 		sql("UPDATE courses SET slots = 40, enrollmentstatus = 'Offered', fees = units * 250");
 		openTerm("2024-2025", Term.FIRST);
+		sql("TRUNCATE activity");
 	}
 
 	static void sql(String text) throws SQLException {

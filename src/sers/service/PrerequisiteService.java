@@ -8,8 +8,12 @@ import java.util.Map;
 import sers.data.CourseData;
 import sers.data.Database;
 import sers.data.PrerequisiteData;
+import sers.model.Activity;
 import sers.model.Course;
 import sers.model.Filter;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
+import sers.util.Names;
 
 /** Which courses must be passed before others. */
 public final class PrerequisiteService {
@@ -36,11 +40,21 @@ public final class PrerequisiteService {
 
 	public static void save(Course course, List<String> needs) throws SQLException {
 		Database.inTransaction(con -> {
+			String before = needs(con, course);
 			PrerequisiteData.replace(con, course.program(), course.code(), needs);
 			PrerequisiteData.removeUnused(con);
 			checkOrder(con, course.program());
+			Lines changes = new Lines().change("Needs", before, needs(con, course));
+			if (!changes.isEmpty()) {
+				ActivityLog.add(con, By.ADMIN, Activity.COURSES, "Changed the prerequisites", course,
+						changes.add("Program", Names.shortProgram(course.program())));
+			}
 			return null;
 		});
+	}
+
+	private static String needs(Connection con, Course course) throws SQLException {
+		return String.join(", ", PrerequisiteData.of(con, course.program()).getOrDefault(course.code(), List.of()));
 	}
 
 	/** Refuses prerequisites nobody could meet in time. This also makes circles impossible. */

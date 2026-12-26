@@ -10,7 +10,8 @@ password by email. The timetable and the certificate can be printed.
 **Teachers** can see their timetable and their students, and enter the grades of their own classes.
 
 **The administrator** can open and close enrollment, accept or reject applicants, manage courses, their slots and
-prerequisites, give teachers accounts and courses, enter grades, choose courses for irregular students, approve drop requests, and record refunds.
+prerequisites, give teachers accounts and courses, enter grades, choose courses for irregular students, approve drop requests,
+record refunds, and see who changed what.
 
 ## What you need
 
@@ -40,6 +41,7 @@ Choose **one** of these.
    4. `database/upgrade_4_split_courses.sql`: gives each semester its own courses. The original list had every course in
       both semesters. Skip it if you already changed the course list yourself.
    5. `database/upgrade_5_teachers.sql`: adds teacher accounts.
+   6. `database/upgrade_6_activity.sql`: adds the activity log, which starts empty.
 
 The upgrades keep your students, courses and payments. Old student passwords still work, and each one is
 replaced by a secure hash the first time that student signs in. After an upgrade, use only the newest version of
@@ -108,6 +110,16 @@ If Windows complains that a path is too long, move the project to a shorter fold
 - If two people have the same class open, neither can overwrite a grade the other just changed without seeing it first.
 - A closed account cannot sign in. Its courses and grades stay as they are, and it can be opened again.
 
+### The activity log
+
+- **Activity** shows the administrator who changed what, and when: grades, applications, drop requests, payments,
+  refunds, courses, teacher accounts, student profiles and settings. Changes show the value before and after.
+- An entry is saved together with the change itself, so there is never one without the other.
+- Entries can be read but not edited or deleted, not even in pgAdmin with a normal `UPDATE` or `DELETE`.
+- Passwords are never written down, only that somebody got a new one. Signing in is not recorded.
+- For irregular students, the log has the courses they ended up with after **Finish and enroll**, not every click before it.
+- In the code, a rule that changes something calls `ActivityLog.add` in the same transaction. New rules should do that too.
+
 ## How the code is organised
 
 Each layer only uses the ones below it.
@@ -145,7 +157,8 @@ The enrollment rule tests **delete all students**, so they are skipped unless th
 
 - Changing a grade later does not undo an enrollment that was already approved.
 - Teacher accounts have no email address, so teachers cannot reset their password themselves.
-- The app remembers which teacher gave a grade, but not what the grade was before.
+- The activity log starts when it was added. It does not know about changes made directly in the database.
+- There is only one administrator account, so the log cannot tell apart two people who share it.
 - There is no waiting list, leave of absence or full withdrawal.
 - An irregular student's courses cannot be added to after **Finish and enroll** is pressed.
 - Payments are only recorded; no real money is processed.

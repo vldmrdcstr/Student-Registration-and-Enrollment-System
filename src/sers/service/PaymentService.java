@@ -8,11 +8,14 @@ import sers.data.Database;
 import sers.data.EnrollmentData;
 import sers.data.PaymentData;
 import sers.data.StudentData;
+import sers.model.Activity;
 import sers.model.Balance;
 import sers.model.Enrollment;
 import sers.model.Payment;
 import sers.model.Refund;
 import sers.model.Student;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 import sers.util.Names;
 
 /** Fees, payments and refunds. */
@@ -59,6 +62,8 @@ public final class PaymentService {
 				throw new RuleException("Please enter an amount from 1 to " + owed + ".");
 			}
 			PaymentData.add(con, enrollmentID, amount, method);
+			ActivityLog.add(con, By.student(student), Activity.PAYMENTS, "Paid fees", student, new Lines().add("Amount", Names.money(amount))
+					.add("Method", method).add("Still to pay", Names.money(owed - amount)).add("Semester", enrollment.term()));
 			return owed - amount;
 		});
 		Emails.payment(student, amount, due);
@@ -77,11 +82,14 @@ public final class PaymentService {
 	/** Records that the cashier gave this money back. */
 	public static void refund(Refund refund) throws SQLException {
 		Database.inTransaction(con -> {
-			EnrollmentData.lock(con, refund.enrollmentID());
+			Enrollment enrollment = EnrollmentData.lock(con, refund.enrollmentID());
 			if (balance(con, refund.enrollmentID()).refund() != refund.amount()) {
 				throw new RuleException("This refund has changed. Please open the list again.");
 			}
 			PaymentData.add(con, refund.enrollmentID(), -refund.amount(), "Refund");
+			ActivityLog.add(con, By.ADMIN, Activity.PAYMENTS, "Recorded a refund", StudentData.ofEnrollment(con, enrollment.id()),
+					new Lines().add("Amount", Names.money(refund.amount())).add("Why", enrollment.isRejected() ? "Rejected" : "Overpaid")
+							.add("Semester", enrollment.term()));
 			return null;
 		});
 	}

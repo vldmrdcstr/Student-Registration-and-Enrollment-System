@@ -6,14 +6,20 @@ import java.util.List;
 import java.util.Objects;
 
 import sers.data.Database;
+import sers.data.EnrollmentData;
 import sers.data.GradeData;
+import sers.model.Activity;
 import sers.model.ClassList;
 import sers.model.ClassMember;
+import sers.model.Course;
 import sers.model.EnrolledCourse;
+import sers.model.Enrollment;
 import sers.model.GradeChange;
 import sers.model.Grades;
 import sers.model.Teacher;
 import sers.model.Term;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 
 /**
  * The classes and grades somebody may see and change: all of them for the administrator, only their own for a teacher.
@@ -43,10 +49,9 @@ public final class GradeBook {
 		});
 	}
 
-	private void checkAccount(Connection con) throws SQLException {
-		if (teacherID != null) {
-			TeacherService.active(con, teacherID);
-		}
+	/** Refuses a teacher whose account was closed in the meantime. */
+	private By checkAccount(Connection con) throws SQLException {
+		return teacherID == null ? By.ADMIN : By.teacher(TeacherService.active(con, teacherID));
 	}
 
 	/** Semesters that have enrolled students, newest first. */
@@ -75,7 +80,7 @@ public final class GradeBook {
 	/** Saves all of these grades or none. An empty grade removes it. */
 	public void save(List<GradeChange> changes) throws SQLException {
 		Database.inTransaction(con -> {
-			checkAccount(con);
+			By by = checkAccount(con);
 			for (GradeChange change : changes) { // all of them first, because saving can change whose class it is
 				if (teacherID != null && !GradeData.isInClassOf(con, change.enrolledCourseID(), teacherID)) {
 					throw notYours();
@@ -96,9 +101,21 @@ public final class GradeBook {
 							+ ". Press F5 to see it, then enter your grades again.");
 				}
 				GradeData.save(con, change.enrolledCourseID(), grade, teacherID);
+				if (!Objects.equals(now.grade(), grade)) {
+					log(con, by, now, grade);
+				}
 			}
 			return null;
 		});
+	}
+
+	private static void log(Connection con, By by, ClassMember before, String grade) throws SQLException {
+		Enrollment enrollment = EnrollmentData.find(con, EnrollmentData.enrollmentOfCourse(con, before.enrolledCourseID()));
+		Course course = EnrollmentData.courses(con, enrollment.id()).stream().filter(c -> c.id() == before.enrolledCourseID())
+				.findFirst().orElseThrow().course();
+		String action = before.grade() == null ? "Gave a grade" : grade == null ? "Removed a grade" : "Changed a grade";
+		ActivityLog.add(con, by, Activity.GRADES, action, before.student(), new Lines().change("Grade", before.grade(), grade)
+				.add("Course", course.code() + " " + course.name()).add("Semester", enrollment.term()));
 	}
 
 	private static String clean(String grade) {

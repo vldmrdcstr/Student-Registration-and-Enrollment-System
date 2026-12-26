@@ -5,8 +5,11 @@ import java.time.LocalDate;
 
 import sers.data.Database;
 import sers.data.SettingsData;
+import sers.model.Activity;
 import sers.model.Settings;
 import sers.model.Term;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 import sers.util.Checks;
 
 /** The current semester, the enrollment dates and the unit limit. */
@@ -54,7 +57,16 @@ public final class SettingsService {
 			throw new RuleException("The last day to drop cannot be before enrollment opens.");
 		}
 		Database.inTransaction(con -> {
+			Settings old = SettingsData.load(con);
 			SettingsData.save(con, settings);
+			Lines changes = new Lines().change("Semester", old.term(), settings.term())
+					.change("Enrollment opens", Settings.day(old.opens()), Settings.day(settings.opens()))
+					.change("Enrollment closes", Settings.day(old.closes()), Settings.day(settings.closes()))
+					.change("Last day to drop", Settings.day(old.dropUntil()), Settings.day(settings.dropUntil()))
+					.change("Most units", old.maxUnits(), settings.maxUnits());
+			if (!changes.isEmpty()) {
+				ActivityLog.add(con, By.ADMIN, Activity.SETTINGS, "Changed the enrollment settings", "Enrollment settings", "", changes);
+			}
 			return null;
 		});
 	}

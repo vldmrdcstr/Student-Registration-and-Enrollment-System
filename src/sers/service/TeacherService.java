@@ -6,15 +6,20 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.TreeSet;
 
 import sers.data.AdminData;
 import sers.data.CourseData;
 import sers.data.Database;
 import sers.data.TeacherData;
+import sers.model.Activity;
 import sers.model.Course;
 import sers.model.Login;
 import sers.model.Teacher;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
+import sers.util.Names;
 
 /** The accounts of teachers, and which courses they teach. */
 public final class TeacherService {
@@ -44,14 +49,21 @@ public final class TeacherService {
 		String password = Passwords.randomPassword(), hash = Passwords.hash(password.toCharArray());
 		return Database.inTransaction(con -> {
 			String checked = check(con, 0, name, username);
-			TeacherData.insert(con, checked, name.trim(), hash);
+			Teacher added = TeacherData.find(con, TeacherData.insert(con, checked, name.trim(), hash));
+			ActivityLog.add(con, By.ADMIN, Activity.ACCOUNTS, "Added a teacher", added, new Lines());
 			return new Login(checked, password);
 		});
 	}
 
 	public static void change(int id, String name, String username) throws SQLException {
 		Database.inTransaction(con -> {
+			Teacher old = TeacherData.find(con, id);
 			TeacherData.update(con, id, check(con, id, name, username), name.trim());
+			Teacher now = TeacherData.find(con, id);
+			Lines changes = new Lines().change("Name", old.name(), now.name()).change("Username", old.username(), now.username());
+			if (!changes.isEmpty()) {
+				ActivityLog.add(con, By.ADMIN, Activity.ACCOUNTS, "Changed a teacher's name", now, changes);
+			}
 			return null;
 		});
 	}
@@ -81,6 +93,7 @@ public final class TeacherService {
 		return Database.inTransaction(con -> {
 			Teacher teacher = active(con, id);
 			TeacherData.setPassword(con, id, hash, true);
+			ActivityLog.add(con, By.ADMIN, Activity.ACCOUNTS, "Gave a teacher a new password", teacher, new Lines());
 			return new Login(teacher.username(), password);
 		});
 	}
@@ -88,7 +101,12 @@ public final class TeacherService {
 	/** A closed account cannot sign in. Its courses and grades stay as they are. */
 	public static void setActive(int id, boolean active) throws SQLException {
 		Database.inTransaction(con -> {
-			TeacherData.setActive(con, id, active);
+			Teacher teacher = TeacherData.find(con, id);
+			if (teacher != null && teacher.active() != active) {
+				TeacherData.setActive(con, id, active);
+				ActivityLog.add(con, By.ADMIN, Activity.ACCOUNTS, active ? "Opened a teacher's account" : "Closed a teacher's account",
+						teacher, new Lines());
+			}
 			return null;
 		});
 	}
@@ -133,18 +151,33 @@ public final class TeacherService {
 				&& !(a.room().equalsIgnoreCase(b.room()) && a.timeSlot().equals(b.timeSlot()));
 	}
 
+	/** "BSIT101 for 1st Year IT", because programs can use the same code. */
+	private static String name(Course course) {
+		return course.code() + " for " + course.yearLevel() + " " + Names.programCode(course.program());
+	}
+
 	/** Gives courses to a teacher and takes others away. A course has one teacher, so it leaves the one it had. */
 	public static void changeCourses(int teacherID, Collection<Integer> added, Collection<Integer> removed) throws SQLException {
 		Database.inTransaction(con -> {
-			active(con, teacherID);
+			Teacher teacher = active(con, teacherID);
+			List<String> given = new ArrayList<>(), taken = new ArrayList<>();
 			for (int id : new TreeSet<>(added)) {
-				CourseData.setTeacher(con, id, teacherID);
+				Course course = CourseData.lock(con, id);
+				if (course != null && !Objects.equals(course.teacherID(), teacherID)) {
+					CourseData.setTeacher(con, id, teacherID);
+					given.add(name(course) + (course.teacherID() == null ? "" : ", from " + course.instructor()));
+				}
 			}
 			for (int id : new TreeSet<>(removed)) {
 				Course course = CourseData.lock(con, id);
 				if (course != null && course.teacherID() != null && course.teacherID() == teacherID) { // not if it already went to somebody else
 					CourseData.setTeacher(con, id, null);
+					taken.add(name(course));
 				}
+			}
+			Lines changes = new Lines().add("Given", String.join("; ", given)).add("Taken away", String.join("; ", taken));
+			if (!changes.isEmpty()) {
+				ActivityLog.add(con, By.ADMIN, Activity.COURSES, "Changed a teacher's courses", teacher, changes);
 			}
 			return null;
 		});

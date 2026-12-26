@@ -6,7 +6,10 @@ import java.util.Map;
 
 import sers.data.Database;
 import sers.data.StudentData;
+import sers.model.Activity;
 import sers.model.Student;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 import sers.util.Checks;
 
 /** Students' personal information. */
@@ -90,6 +93,13 @@ public final class StudentService {
 				throw new RuleException("Another student already uses this email address.");
 			}
 			StudentData.updateProfile(con, student, Checks.age(student.birthDate()));
+			Lines changes = new Lines().change("First name", old.firstName(), student.firstName())
+					.change("Middle name", old.middleName(), student.middleName()).change("Last name", old.lastName(), student.lastName())
+					.change("Date of birth", old.birthDate(), student.birthDate()).change("Email", old.email(), student.email())
+					.change("Phone", old.phone(), student.phone());
+			if (!changes.isEmpty()) {
+				ActivityLog.add(con, By.student(student), Activity.ACCOUNTS, "Changed their profile", student, changes);
+			}
 			return null;
 		});
 	}

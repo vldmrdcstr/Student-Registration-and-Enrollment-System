@@ -7,13 +7,16 @@ import sers.data.AdminData;
 import sers.data.Database;
 import sers.data.StudentData;
 import sers.data.TeacherData;
+import sers.model.Activity;
 import sers.model.Student;
 import sers.model.Teacher;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 
 /** Signing in, for administrators, teachers and students. */
 public final class LoginService {
 
-	private static final String ADMIN = "admin";
+	static final String ADMIN = "admin";
 
 	private LoginService() {
 	}
@@ -28,6 +31,7 @@ public final class LoginService {
 			String hash = Passwords.hash(password);
 			Database.inTransaction(con -> {
 				AdminData.add(con, ADMIN, hash);
+				ActivityLog.add(con, By.ADMIN, Activity.ACCOUNTS, "Chose the administrator password", "Administrator", ADMIN, new Lines());
 				return null;
 			});
 		}
@@ -52,11 +56,12 @@ public final class LoginService {
 	public static void chooseTeacherPassword(int teacherID, char[] password) throws SQLException {
 		String hash = Passwords.hash(password);
 		Database.inTransaction(con -> {
-			TeacherService.active(con, teacherID);
+			Teacher teacher = TeacherService.active(con, teacherID);
 			if (Passwords.matches(password, TeacherData.passwordHash(con, teacherID))) {
 				throw new RuleException("Please choose another password than the one you were given.");
 			}
 			TeacherData.setPassword(con, teacherID, hash, false);
+			ActivityLog.add(con, By.teacher(teacher), Activity.ACCOUNTS, "Chose their own password", teacher, new Lines());
 			return null;
 		});
 	}
@@ -68,15 +73,22 @@ public final class LoginService {
 			return null;
 		}
 		if (Passwords.isPlainText(stored)) {
-			changePassword(studentID, password); // from the original app: replace it with a hash
+			String hash = Passwords.hash(password); // from the original app: replace it with a hash
+			Database.inTransaction(con -> {
+				StudentData.setPassword(con, studentID, hash);
+				return null;
+			});
 		}
 		return Database.read(con -> StudentData.find(con, studentID));
 	}
 
+	/** For a student who got a code by email. */
 	static void changePassword(String studentID, char[] password) throws SQLException {
 		String hash = Passwords.hash(password);
 		Database.inTransaction(con -> {
 			StudentData.setPassword(con, studentID, hash);
+			Student student = StudentData.find(con, studentID);
+			ActivityLog.add(con, By.student(student), Activity.ACCOUNTS, "Reset their password by email", student, new Lines());
 			return null;
 		});
 	}

@@ -22,7 +22,7 @@ import sers.ui.parts.MenuWindow;
 public final class AdminWindow extends MenuWindow {
 
 	static final String HOME = "Home", APPLICANTS = "Applicants", IRREGULAR = "Irregular students", ENROLLED = "Enrolled students",
-			DROPS = "Drop requests", COURSES = "Courses", TEACHERS = "Teachers", GRADES = "Grades", REFUNDS = "Refunds", SETTINGS = "Settings";
+			DROPS = "Drop requests", COURSES = "Courses", TEACHERS = "Teachers", GRADES = "Grades", REFUNDS = "Refunds", ACTIVITY = "Activity", SETTINGS = "Settings";
 
 	private final JLabel term;
 	private final Chip open;
@@ -53,6 +53,7 @@ public final class AdminWindow extends MenuWindow {
 		addPage(TEACHERS, LineIcon.BOARD, new Teachers(this));
 		addPage(GRADES, LineIcon.PAPER, new GradesPage(this, GradeBook.ADMIN, "There are no enrolled students to grade yet."));
 		addPage(REFUNDS, LineIcon.MONEY, new Refunds(this));
+		addPage(ACTIVITY, LineIcon.CLOCK, new ActivityPage(this));
 		addPage(SETTINGS, LineIcon.SLIDERS, new SettingsPage(this));
 	}
 

@@ -12,6 +12,7 @@ import sers.data.EnrollmentData;
 import sers.data.SettingsData;
 import sers.data.StudentData;
 import sers.model.AcademicRecord;
+import sers.model.Activity;
 import sers.model.Balance;
 import sers.model.Course;
 import sers.model.CourseChoice;
@@ -22,7 +23,10 @@ import sers.model.EnrollmentRow;
 import sers.model.Filter;
 import sers.model.NextTerm;
 import sers.model.Settings;
+import sers.model.Student;
 import sers.model.Term;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 import sers.util.Names;
 
 /** Everything that happens to an enrollment: approval, courses, dropping, and enrolling again next semester. */
@@ -73,6 +77,7 @@ public final class EnrollmentService {
 				}
 			}
 			EnrollmentData.setStatus(con, enrollmentID, enrollment.isRegular() ? Enrollment.ENROLLED : Enrollment.COURSE_PENDING, null);
+			log(con, enrollment, "Accepted an application", ActivityLog.lines(enrollment));
 			return enrollment;
 		});
 		Emails.accepted(Database.read(con -> StudentData.ofEnrollment(con, enrollmentID)), accepted);
@@ -87,6 +92,7 @@ public final class EnrollmentService {
 		Enrollment rejected = Database.inTransaction(con -> {
 			Enrollment enrollment = lockWithStatus(con, enrollmentID, Enrollment.PENDING, "This application was already decided.");
 			EnrollmentData.setStatus(con, enrollmentID, Enrollment.REJECTED, note);
+			log(con, enrollment, "Rejected an application", ActivityLog.lines(enrollment).add("Reason", note));
 			return enrollment;
 		});
 		Emails.rejected(Database.read(con -> StudentData.ofEnrollment(con, enrollmentID)), rejected, note);
@@ -104,9 +110,15 @@ public final class EnrollmentService {
 				throw new RuleException("This can no longer be undone, because the student's courses or grades changed since.");
 			}
 			EnrollmentData.setStatus(con, enrollmentID, Enrollment.PENDING, null);
+			log(con, enrollment, enrollment.isRejected() ? "Took back a rejection" : "Took back an acceptance", ActivityLog.lines(enrollment));
 			return enrollment;
 		});
 		Emails.decisionUndone(Database.read(con -> StudentData.ofEnrollment(con, enrollmentID)), undone);
+	}
+
+	/** Records what the administrator did with somebody's enrollment. */
+	private static void log(Connection con, Enrollment enrollment, String action, Lines details) throws SQLException {
+		ActivityLog.add(con, By.ADMIN, Activity.ENROLLMENT, action, StudentData.ofEnrollment(con, enrollment.id()), details);
 	}
 
 	private static Enrollment lockWithStatus(Connection con, int enrollmentID, String status, String otherwise) throws SQLException {
@@ -183,11 +195,15 @@ public final class EnrollmentService {
 
 	public static void finishCourses(int enrollmentID) throws SQLException {
 		Database.inTransaction(con -> {
-			lockWithStatus(con, enrollmentID, Enrollment.COURSE_PENDING, "This student is already enrolled.");
-			if (EnrollmentData.courses(con, enrollmentID).isEmpty()) {
+			Enrollment enrollment = lockWithStatus(con, enrollmentID, Enrollment.COURSE_PENDING, "This student is already enrolled.");
+			List<Course> courses = EnrollmentData.courses(con, enrollmentID).stream().map(EnrolledCourse::course).toList();
+			if (courses.isEmpty()) {
 				throw new RuleException("Please enroll the student in at least one course first.");
 			}
 			EnrollmentData.setStatus(con, enrollmentID, Enrollment.ENROLLED, null);
+			log(con, enrollment, "Chose a student's courses", new Lines()
+					.add("Courses", String.join(", ", courses.stream().map(Course::code).toList()))
+					.add("Units", courses.stream().mapToInt(Course::units).sum()).add("Semester", enrollment.term()));
 			return null;
 		});
 	}
@@ -235,8 +251,12 @@ public final class EnrollmentService {
 			throw new RuleException(reason.isBlank() ? "Please write a reason." : "Please keep the reason under 255 characters.");
 		}
 		Database.inTransaction(con -> {
-			checkCanDrop(con, enrolledCourseID);
+			Course course = checkCanDrop(con, enrolledCourseID).course();
 			EnrollmentData.setCourseStatus(con, enrolledCourseID, EnrolledCourse.DROP_REQUEST, reason.trim());
+			Enrollment enrollment = enrollmentOf(con, enrolledCourseID);
+			Student student = StudentData.ofEnrollment(con, enrollment.id());
+			ActivityLog.add(con, By.student(student), Activity.ENROLLMENT, "Asked to drop a course", student,
+					new Lines().add("Course", course.code() + " " + course.name()).add("Semester", enrollment.term()).add("Reason", reason));
 			return null;
 		});
 	}
@@ -253,6 +273,9 @@ public final class EnrollmentService {
 			}
 			EnrollmentData.setCourseStatus(con, request.enrolledCourseID(),
 					approve ? EnrolledCourse.DROPPED : EnrolledCourse.ACTIVE, approve ? request.reason() : null);
+			log(con, enrollment, approve ? "Approved a drop request" : "Refused a drop request",
+					new Lines().add("Course", request.course().code() + " " + request.course().name())
+							.add("Semester", enrollment.term()).add("Student's reason", request.reason()));
 			return null;
 		});
 		Emails.dropDecision(request.student(), request.course().code() + " " + request.course().name(), approve);
@@ -392,6 +415,8 @@ public final class EnrollmentService {
 					EnrollmentData.addCourse(con, id, course.id());
 				}
 			}
+			Student student = StudentData.ofEnrollment(con, id);
+			ActivityLog.add(con, By.student(student), Activity.ENROLLMENT, "Asked to enroll again", student, ActivityLog.lines(enrollment));
 			return enrollment;
 		});
 	}

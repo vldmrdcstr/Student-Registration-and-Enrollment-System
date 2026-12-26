@@ -8,10 +8,14 @@ import java.util.List;
 import sers.data.CourseData;
 import sers.data.Database;
 import sers.data.PrerequisiteData;
+import sers.model.Activity;
 import sers.model.Course;
 import sers.model.Filter;
 import sers.model.TimeSlot;
+import sers.service.ActivityLog.By;
+import sers.service.ActivityLog.Lines;
 import sers.util.Checks;
+import sers.util.Names;
 
 /** Adding and changing courses. */
 public final class CourseService {
@@ -99,14 +103,32 @@ public final class CourseService {
 		});
 	}
 
+	private static Lines changes(Course old, Course now) {
+		return new Lines().change("Code", old.code(), now.code()).change("Name", old.name(), now.name())
+				.change("Program", Names.programYear(old.program(), old.yearLevel()), Names.programYear(now.program(), now.yearLevel()))
+				.change("Semester", old.semester(), now.semester()).change("Instructor", old.instructor(), now.instructor())
+				.change("Units", old.units(), now.units()).change("Day", old.day(), now.day()).change("Time", old.time(), now.time())
+				.change("Room", old.room(), now.room()).change("Fee", Names.money(old.fee()), Names.money(now.fee()))
+				.change("Slots", old.slots(), now.slots())
+				.change("Offered to students", old.offered() ? "Yes" : "No", now.offered() ? "Yes" : "No");
+	}
+
 	/** Saves a course that passed check(). A course with ID 0 is new. */
 	public static void save(Course course) throws SQLException {
 		Database.inTransaction((Connection con) -> {
-			Course old = CourseData.find(con, course.id());
+			Course old = CourseData.lock(con, course.id());
 			if (old == null) {
 				CourseData.insert(con, course);
+				ActivityLog.add(con, By.ADMIN, Activity.COURSES, "Added a course", course, new Lines()
+						.add("Program", Names.programYear(course.program(), course.yearLevel())).add("Semester", course.semester())
+						.add("Schedule", course.schedule()).add("Instructor", course.instructor()).add("Units", course.units())
+						.add("Fee", Names.money(course.fee())).add("Slots", course.slots()));
 			} else {
 				CourseData.update(con, course);
+				Lines changes = changes(old, CourseData.find(con, course.id()));
+				if (!changes.isEmpty()) {
+					ActivityLog.add(con, By.ADMIN, Activity.COURSES, "Changed a course", course, changes);
+				}
 				if (old.program().equals(course.program()) && !old.code().equals(course.code())) {
 					PrerequisiteData.rename(con, course.program(), old.code(), course.code());
 				}
