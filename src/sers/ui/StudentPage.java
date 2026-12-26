@@ -51,6 +51,7 @@ import sers.model.Student;
 import sers.model.Term;
 import sers.model.TermChoice;
 import sers.service.EnrollmentService;
+import sers.service.GradeService;
 import sers.service.PaymentService;
 import sers.service.StudentService;
 import sers.ui.parts.Dialogs;
@@ -59,6 +60,7 @@ import sers.ui.parts.NextTermDialog;
 import sers.ui.parts.RoundedButton;
 import sers.ui.parts.RoundedPanel;
 import sers.ui.parts.Tables;
+import sers.ui.parts.TranscriptDialog;
 import sers.util.Checks;
 import sers.util.Names;
 
@@ -184,7 +186,8 @@ public class StudentPage extends JFrame {
 			courses = EnrollmentService.courses(enrollment.id());
 			List<EnrolledCourse> kept = courses.stream().filter(c -> !c.isDropped()).toList();
 			Tables.fill(tableEC, courses, c -> new Object[] { c.course().code(), c.course().name(), c.course().yearLevel(),
-					c.course().semester(), c.course().instructor(), c.course().units(), c.course().schedule(), c.status() });
+					c.course().semester(), c.course().instructor(), c.course().units(), c.course().schedule(), c.status(),
+					c.grade() == null ? "" : c.grade() });
 			Tables.fill(tableSched, kept, c -> new Object[] { c.course().code(), c.course().name(), c.course().instructor(),
 					c.course().day(), c.course().time(), c.course().room() });
 			for (JTable table : List.of(tableStudentFees, table_1)) {
@@ -727,7 +730,7 @@ public class StudentPage extends JFrame {
 		lblNewLabel_2_5.setBounds(10, 11, 78, 78);
 		panel_9_5.add(lblNewLabel_2_5);
 		
-		JLabel lblNewLabel_4_5 = new JLabel("Courses");
+		JLabel lblNewLabel_4_5 = new JLabel("Courses and Grades");
 		lblNewLabel_4_5.setForeground(new Color(255, 255, 255));
 		lblNewLabel_4_5.setFont(new Font("Bookman Old Style", Font.BOLD, 13));
 		lblNewLabel_4_5.setBounds(105, 26, 185, 50);
@@ -949,7 +952,7 @@ public class StudentPage extends JFrame {
 			new Object[][] {
 			},
 			new String[] {
-				"Course Code", "Course Name", "Year Level", "Semester", "Instructor", "Units", "Schedule", "Course Status"
+				"Course Code", "Course Name", "Year Level", "Semester", "Instructor", "Units", "Schedule", "Course Status", "Grade"
 			}
 		));
 		scrollPane.setViewportView(tableEC);
@@ -995,6 +998,29 @@ public class StudentPage extends JFrame {
 		btnDrop.setBackground(new Color(91, 44, 0));
 		btnDrop.setBounds(1037, 73, 105, 31);
 		panel_4_1.add(btnDrop);
+		
+		RoundedButton btnGrades = new RoundedButton("My Grades");
+		btnGrades.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				btnGrades.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+				btnGrades.setBackground(new Color(110, 50, 0));
+			}
+			@Override
+			public void mouseExited(MouseEvent e) {
+				btnGrades.setBackground(new Color(102, 40, 0));
+			}
+		});
+		btnGrades.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				attempt(() -> TranscriptDialog.show(StudentPage.this, GradeService.history(student.id())));
+			}
+		});
+		btnGrades.setForeground(Color.WHITE);
+		btnGrades.setFont(new Font("Book Antiqua", Font.BOLD, 14));
+		btnGrades.setBackground(new Color(91, 44, 0));
+		btnGrades.setBounds(157, 73, 125, 31);
+		panel_4_1.add(btnGrades);
 		
 		JLabel lblECSemester = new JLabel(semester.toUpperCase());
 		lblECSemester.setHorizontalAlignment(SwingConstants.CENTER);

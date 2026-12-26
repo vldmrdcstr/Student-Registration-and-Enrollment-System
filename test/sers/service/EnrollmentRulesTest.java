@@ -1,12 +1,9 @@
 package sers.service;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -14,12 +11,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 
-import sers.data.Database;
 import sers.model.Course;
+import sers.model.CourseChoice;
 import sers.model.DropRequest;
 import sers.model.EnrolledCourse;
 import sers.model.Enrollment;
@@ -29,91 +24,10 @@ import sers.model.NextTerm;
 import sers.model.Refund;
 import sers.model.Student;
 import sers.model.Term;
-import sers.util.AppConfig;
 import sers.util.Checks;
 
-/**
- * The enrollment rules, against a real database. These tests DELETE all students, so they only run when the
- * database name in the settings ends in "_test". See "Running the tests" in the README.
- */
-class EnrollmentRulesTest {
-
-	private static final String IT = "Bachelor of Science in Information Technology";
-	private static final String YEAR1 = "1st Year (Freshman)", YEAR4 = "4th Year (Senior)";
-	private static final Filter ALL = new Filter(null, null, null, null);
-	private int people;
-
-	@BeforeEach
-	void emptyDatabase() throws SQLException {
-		assumeTrue(AppConfig.get("db.url", "").endsWith("_test"), "not a test database");
-		sql("TRUNCATE payments, applicant_courses, enrollments, applicants");
-		sql("UPDATE courses SET slots = 40, enrollmentstatus = 'Offered', fees = units * 250");
-		openTerm("2024-2025", Term.FIRST);
-	}
-
-	private static void sql(String text) throws SQLException {
-		Database.inTransaction(con -> {
-			try (Statement statement = con.createStatement()) {
-				return statement.execute(text);
-			}
-		});
-	}
-
-	private static void openTerm(String schoolYear, String semester) throws SQLException {
-		SettingsService.save(schoolYear, semester, "", "", "", "25");
-	}
-
-	private static void refused(String reason, Executable action) {
-		RuleException e = assertThrows(RuleException.class, action);
-		assertTrue(e.getMessage().contains(reason), "expected \"" + reason + "\" but got \"" + e.getMessage() + "\"");
-	}
-
-	private Map<String, String> form(String type, String yearLevel) {
-		people++;
-		Map<String, String> form = new HashMap<>(Map.of("fname", "Test", "lname", "Person" + people, "dob", "02/29/2004",
-				"email", "person" + people + "@example.com", "phone", "09123456789", "program", IT, "yearlvl", yearLevel,
-				"type", type, "block", type.equals("Regular") ? "BSIT " + yearLevel.charAt(0) + "104" : "N/A"));
-		form.put("mname", "");
-		return form;
-	}
-
-	private Student apply(String type, String yearLevel, int payment) throws SQLException {
-		return StudentService.find(RegistrationService.register(form(type, yearLevel), payment).studentID());
-	}
-
-	private Student regular() throws SQLException {
-		return apply("Regular", YEAR1, 0);
-	}
-
-	private static Enrollment newest(Student student) throws SQLException {
-		return EnrollmentService.ofStudent(student.id()).get(0);
-	}
-
-	private Student enrolled(String yearLevel) throws SQLException {
-		Student student = apply("Regular", yearLevel, 0);
-		EnrollmentService.accept(newest(student).id());
-		return student;
-	}
-
-	private Enrollment irregularReadyForCourses() throws SQLException {
-		Student student = apply("Irregular", YEAR1, 0);
-		EnrollmentService.accept(newest(student).id());
-		return newest(student);
-	}
-
-	private static Course course(String code, String semester) throws SQLException {
-		return CourseService.list(new Filter(IT, null, semester, null)).stream().filter(c -> c.code().equals(code)).findFirst().orElseThrow();
-	}
-
-	private static void payAll(Student student) throws SQLException {
-		int id = newest(student).id();
-		PaymentService.pay(id, PaymentService.balance(id).due(), "Test");
-	}
-
-	private static Course with(Course c, String time, String room, int slots, boolean offered) {
-		return new Course(c.id(), c.program(), c.code(), c.name(), c.semester(), c.yearLevel(), c.instructor(), c.units(), c.day(),
-				time, room, c.fee(), slots, offered, c.taken());
-	}
+/** The enrollment rules. */
+class EnrollmentRulesTest extends RulesTestBase {
 
 	// ---- Applying ----
 
@@ -240,13 +154,13 @@ class EnrollmentRulesTest {
 		EnrollmentService.addCourse(e.id(), first.id());
 		refused("already has", () -> EnrollmentService.addCourse(e.id(), first.id()));
 
-		Course clash = EnrollmentService.choices(e).stream()
+		Course clash = EnrollmentService.choices(e).stream().map(CourseChoice::course)
 				.filter(c -> c.id() != first.id() && c.timeSlot().overlaps(first.timeSlot())).findFirst().orElseThrow();
 		refused("Schedule conflict", () -> EnrollmentService.addCourse(e.id(), clash.id()));
 		refused("not offered to this student", () -> EnrollmentService.addCourse(e.id(), course("BSIT101", Term.SECOND).id()));
 
 		SettingsService.save("2024-2025", Term.FIRST, "", "", "", "5");
-		Course free = EnrollmentService.choices(e).stream()
+		Course free = EnrollmentService.choices(e).stream().map(CourseChoice::course)
 				.filter(c -> c.units() == 3 && c.id() != first.id() && !c.timeSlot().overlaps(first.timeSlot())).findFirst().orElseThrow();
 		refused("6 units", () -> EnrollmentService.addCourse(e.id(), free.id()));
 
@@ -333,26 +247,31 @@ class EnrollmentRulesTest {
 		openTerm("2024-2025", Term.SECOND);
 		refused("still owe Php 7750", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
 		payAll(student);
+		passAll(student); // both semesters list the same courses, so 1st year is finished
 		refused("block", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 4104"));
 
-		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104");
-		assertEquals(YEAR1, second.yearLevel());
+		Enrollment second = EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 2104");
+		assertEquals("2nd Year (Sophomore)", second.yearLevel());
 		assertTrue(EnrollmentService.courses(second.id()).stream().allMatch(c -> c.course().semester().equals(Term.SECOND)));
-		refused("still being processed", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 1104"));
+		refused("still being processed", () -> EnrollmentService.enrollAgain(student.id(), "Regular", "BSIT 2104"));
 		assertTrue(EnrollmentService.list(Enrollment.PENDING, ALL).get(0).returning());
 		EnrollmentService.accept(second.id());
 		assertEquals(2, EnrollmentService.ofStudent(student.id()).size(), "the first semester is kept");
 		payAll(student);
+		passAll(student);
 
 		openTerm("2025-2026", Term.FIRST);
 		NextTerm next = EnrollmentService.nextTerm(student.id());
-		assertEquals("2nd Year (Sophomore)", next.yearLevel());
+		assertEquals("3rd Year (Junior)", next.yearLevel());
 	}
 
 	@Test
 	void skippingASemesterDoesNotMoveTheStudentUp() throws SQLException {
 		Student student = enrolled(YEAR1);
 		payAll(student);
+		passAll(student);
+		int pe = EnrollmentService.courses(newest(student).id()).stream().filter(c -> c.course().code().equals("PE101")).findFirst().orElseThrow().id();
+		GradeService.save(Map.of(pe, "INC")); // so 1st year is not finished
 		openTerm("2025-2026", Term.FIRST);
 		assertEquals(YEAR1, EnrollmentService.nextTerm(student.id()).yearLevel());
 	}
@@ -362,6 +281,7 @@ class EnrollmentRulesTest {
 		openTerm("2024-2025", Term.SECOND);
 		Student student = enrolled(YEAR4);
 		payAll(student);
+		passAll(student);
 		openTerm("2025-2026", Term.FIRST);
 		refused("graduation", () -> EnrollmentService.nextTerm(student.id()));
 	}

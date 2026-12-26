@@ -1,5 +1,6 @@
 package sers.ui.parts;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.GridLayout;
 
@@ -21,7 +22,9 @@ public final class NextTermDialog {
 
 	/** Returns null if the student cancelled. */
 	public static TermChoice ask(Component parent, NextTerm next) {
-		JComboBox<String> type = new JComboBox<>(new String[] { Enrollment.REGULAR, Enrollment.IRREGULAR });
+		boolean canBeRegular = next.whyIrregular() == null;
+		JComboBox<String> type = new JComboBox<>(canBeRegular ? new String[] { Enrollment.REGULAR, Enrollment.IRREGULAR }
+				: new String[] { Enrollment.IRREGULAR });
 		type.setSelectedItem(next.type());
 		JComboBox<String> block = new JComboBox<>(Names.blocks(next.program(), next.yearLevel()).toArray(new String[0]));
 		block.setEnabled(Enrollment.REGULAR.equals(next.type()));
@@ -32,9 +35,13 @@ public final class NextTermDialog {
 		add(form, "Program:", new JLabel(Names.programYear(next.program(), next.yearLevel())));
 		add(form, "Type:", type);
 		add(form, "Block (regular students):", block);
-		form.add(new JLabel("Choose Irregular if you failed or skipped a course."));
+		String note = canBeRegular ? "Irregular students choose their courses one by one with the registrar."
+				: "You can only enroll as Irregular. " + next.whyIrregular() + " The registrar will choose your courses with you.";
+		JPanel panel = new JPanel(new BorderLayout(0, 12));
+		panel.add(form, BorderLayout.CENTER);
+		panel.add(new JLabel("<html><div style='width:380px'>" + ApplicantSummary.escape(note) + "</div></html>"), BorderLayout.SOUTH);
 
-		if (JOptionPane.showConfirmDialog(parent, form, "Enroll for New Semester", JOptionPane.OK_CANCEL_OPTION,
+		if (JOptionPane.showConfirmDialog(parent, panel, "Enroll for New Semester", JOptionPane.OK_CANCEL_OPTION,
 				JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
 			return null;
 		}

@@ -3,6 +3,7 @@ package sers.service;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import sers.data.CourseData;
@@ -10,8 +11,10 @@ import sers.data.Database;
 import sers.data.EnrollmentData;
 import sers.data.SettingsData;
 import sers.data.StudentData;
+import sers.model.AcademicRecord;
 import sers.model.Balance;
 import sers.model.Course;
+import sers.model.CourseChoice;
 import sers.model.DropRequest;
 import sers.model.EnrolledCourse;
 import sers.model.Enrollment;
@@ -66,8 +69,14 @@ public final class EnrollmentService {
 				if (courses.isEmpty()) {
 					throw new RuleException("None of this student's courses are offered any more.");
 				}
+				AcademicRecord record = GradeService.record(con, enrollment);
 				for (EnrolledCourse taken : courses) {
 					checkSeat(con, taken.course().id(), enrollment.term());
+					String problem = record.problem(taken.course()); // a grade may have changed since
+					if (problem != null) {
+						throw new RuleException("This student cannot take " + taken.course().code() + " now: " + problem
+								+ ". Please reject the application, so the student can enroll again as Irregular.");
+					}
 				}
 			}
 			EnrollmentData.setStatus(con, enrollmentID, enrollment.isRegular() ? Enrollment.ENROLLED : Enrollment.COURSE_PENDING, null);
@@ -109,10 +118,16 @@ public final class EnrollmentService {
 
 	// ---- Irregular students' courses ----
 
-	/** Courses an irregular student can choose from: any year level of their program, this semester. */
-	public static List<Course> choices(Enrollment enrollment) throws SQLException {
-		return Database.read(con -> CourseData.list(con,
-				new Filter(enrollment.program(), null, enrollment.term().semester(), null), true));
+	/** Courses of an irregular student's program this semester, in any year level, and why they cannot take some of them. */
+	public static List<CourseChoice> choices(Enrollment enrollment) throws SQLException {
+		return Database.read(con -> {
+			AcademicRecord record = GradeService.record(con, enrollment);
+			List<CourseChoice> choices = new ArrayList<>();
+			for (Course course : CourseData.list(con, new Filter(enrollment.program(), null, enrollment.term().semester(), null), true)) {
+				choices.add(new CourseChoice(course, record.problem(course)));
+			}
+			return choices;
+		});
 	}
 
 	public static void addCourse(int enrollmentID, int courseID) throws SQLException {
@@ -122,6 +137,10 @@ public final class EnrollmentService {
 			if (course == null || !course.offered() || !course.program().equals(enrollment.program())
 					|| !course.semester().equals(enrollment.term().semester())) {
 				throw new RuleException("This course is not offered to this student.");
+			}
+			String problem = GradeService.record(con, enrollment).problem(course);
+			if (problem != null) {
+				throw new RuleException("This student cannot take " + course.code() + ": " + problem + ".");
 			}
 			int units = course.units();
 			for (EnrolledCourse other : EnrollmentData.courses(con, enrollmentID)) {
@@ -183,6 +202,9 @@ public final class EnrollmentService {
 		EnrolledCourse course = courses.stream().filter(c -> c.id() == enrolledCourseID).findFirst().orElseThrow();
 		if (!course.status().equals(EnrolledCourse.ACTIVE)) {
 			throw new RuleException("Please select an Active course only.");
+		}
+		if (course.grade() != null) {
+			throw new RuleException("This course already has a grade, so it can no longer be dropped.");
 		}
 		if (courses.stream().filter(c -> c.status().equals(EnrolledCourse.ACTIVE)).count() < 2) {
 			throw new RuleException("This is your only course left. To leave the university, please see the registrar.");
@@ -252,26 +274,68 @@ public final class EnrollmentService {
 					throw new RuleException("You still owe Php " + balance.due() + " for the " + enrollment.term()
 							+ ". Please pay it before enrolling again.");
 				}
+				List<String> open = EnrollmentData.courses(con, enrollment.id()).stream()
+						.filter(c -> !c.isDropped() && c.grade() == null).map(c -> c.course().code()).toList();
+				if (!open.isEmpty()) {
+					throw new RuleException("Your grades for the " + enrollment.term() + " are not complete yet ("
+							+ String.join(", ", open) + "). You can enroll again once they are in.");
+				}
 				last = last == null ? enrollment : last;
 			}
 		}
 		if (last == null) { // only rejected so far: apply again at the same year level
 			Enrollment rejected = all.get(0);
-			return new NextTerm(term, rejected.program(), rejected.yearLevel(), rejected.type());
+			return new NextTerm(term, rejected.program(), rejected.yearLevel(), rejected.type(), null);
 		}
-		return new NextTerm(term, last.program(), yearLevelAfter(last), last.type());
+		AcademicRecord record = GradeService.record(con, applicantID, last.program(), term, last.position());
+		String yearLevel = yearLevelAfter(last, record);
+		String whyIrregular = whyIrregular(con, record, last, yearLevel, term);
+		return new NextTerm(term, last.program(), yearLevel, whyIrregular == null ? last.type() : Enrollment.IRREGULAR, whyIrregular);
 	}
 
-	/** Finishing a 2nd semester moves the student up one year. */
-	static String yearLevelAfter(Enrollment last) {
+	/** A student moves up after a 2nd semester, or earlier if nothing is left to take in their year. */
+	private static String yearLevelAfter(Enrollment last, AcademicRecord record) {
 		int year = Names.YEAR_LEVELS.indexOf(last.yearLevel());
-		if (last.term().semester().equals(Term.SECOND)) {
+		if (last.term().semester().equals(Term.SECOND) || record.finishedYear(Names.shortYear(last.yearLevel()))) {
 			year++;
 		}
-		if (year >= Names.YEAR_LEVELS.size()) {
-			throw new RuleException("You have finished your last semester. Please see the registrar about graduation.");
+		if (year < Names.YEAR_LEVELS.size()) {
+			return Names.YEAR_LEVELS.get(year);
 		}
-		return Names.YEAR_LEVELS.get(year);
+		List<String> left = record.unfinished();
+		if (left.isEmpty()) {
+			throw new RuleException("You have finished all your courses. Please see the registrar about graduation.");
+		}
+		if (left.stream().noneMatch(code -> record.standing(code).canTake())) {
+			throw new RuleException("You still have to complete " + record.describe(left)
+					+ ". After that, please see the registrar about graduation.");
+		}
+		return last.yearLevel(); // stays a senior until everything is passed
+	}
+
+	/** Why a student cannot simply follow a regular block, or null if they can. */
+	private static String whyIrregular(Connection con, AcademicRecord record, Enrollment last, String yearLevel, Term term)
+			throws SQLException {
+		List<String> behind = new ArrayList<>(record.toRetake());
+		if (!last.isRegular()) { // regular students always take the whole block, so they cannot have skipped anything
+			behind.addAll(record.skippedBefore(Names.position(yearLevel, term.semester())));
+		}
+		if (!behind.isEmpty()) {
+			return "You still need to pass " + record.describe(behind) + ".";
+		}
+		List<Course> offered = CourseData.list(con, new Filter(last.program(), Names.shortYear(yearLevel), term.semester(), null), true);
+		List<Course> block = notTaken(offered, record);
+		for (Course course : block) {
+			String problem = record.problem(course);
+			if (problem != null) {
+				return "You cannot take " + course.code() + " yet: " + problem + ".";
+			}
+		}
+		return block.isEmpty() && !offered.isEmpty() ? "You already took every course of this block." : null;
+	}
+
+	private static List<Course> notTaken(List<Course> courses, AcademicRecord record) {
+		return courses.stream().filter(c -> record.standing(c.code()).canTake()).toList();
 	}
 
 	/** Asks to enroll in the current semester. The administrator approves it like a new application. */
@@ -280,6 +344,9 @@ public final class EnrollmentService {
 			StudentData.lock(con, applicantID); // no second request from a double click
 			NextTerm next = nextTerm(con, applicantID);
 			boolean regular = type.equals(Enrollment.REGULAR);
+			if (regular && next.whyIrregular() != null) {
+				throw new RuleException(next.whyIrregular() + " Please choose Irregular. The registrar will choose your courses with you.");
+			}
 			if (regular && !Names.blocks(next.program(), next.yearLevel()).contains(block)) {
 				throw new RuleException("Please choose a block.");
 			}
@@ -292,11 +359,18 @@ public final class EnrollmentService {
 				id = rejectedID;
 				EnrollmentData.askAgain(con, id, next.yearLevel(), type, regular ? block : "N/A");
 			}
-			if (regular && EnrollmentData.addRegularCourses(con, id, next.program(), Names.shortYear(next.yearLevel()),
-					next.term().semester()) == 0) {
-				throw RegistrationService.noCourses(next.program(), next.yearLevel(), next.term());
+			Enrollment enrollment = EnrollmentData.find(con, id);
+			if (regular) {
+				List<Course> courses = notTaken(CourseData.list(con, new Filter(next.program(), Names.shortYear(next.yearLevel()),
+						next.term().semester(), null), true), GradeService.record(con, enrollment));
+				if (courses.isEmpty()) {
+					throw RegistrationService.noCourses(next.program(), next.yearLevel(), next.term());
+				}
+				for (Course course : courses) {
+					EnrollmentData.addCourse(con, id, course.id());
+				}
 			}
-			return EnrollmentData.find(con, id);
+			return enrollment;
 		});
 	}
 }

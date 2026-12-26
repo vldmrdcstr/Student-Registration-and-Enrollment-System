@@ -1,5 +1,7 @@
 package sers.model;
 
+import sers.util.Names;
+
 /** One student in one semester. */
 public record Enrollment(int id, int applicantID, Term term, String program, String yearLevel, String type,
 		String block, String status, String note) {
@@ -23,6 +25,11 @@ public record Enrollment(int id, int applicantID, Term term, String program, Str
 
 	public boolean isWaiting() {
 		return status.equals(PENDING) || status.equals(COURSE_PENDING);
+	}
+
+	/** Where this semester comes in the program. See Names.position. */
+	public int position() {
+		return Names.position(yearLevel, term.semester());
 	}
 
 	public boolean isRegular() {

@@ -38,6 +38,7 @@ import javax.swing.border.EtchedBorder;
 import javax.swing.table.DefaultTableModel;
 
 import sers.model.Course;
+import sers.model.CourseChoice;
 import sers.model.DropRequest;
 import sers.model.EnrolledCourse;
 import sers.model.Enrollment;
@@ -48,10 +49,13 @@ import sers.model.Settings;
 import sers.model.Student;
 import sers.service.CourseService;
 import sers.service.EnrollmentService;
+import sers.service.PrerequisiteService;
 import sers.service.SettingsService;
 import sers.service.StudentService;
 import sers.ui.parts.ApplicantSummary;
 import sers.ui.parts.Dialogs;
+import sers.ui.parts.GradesDialog;
+import sers.ui.parts.PrerequisiteDialog;
 import sers.ui.parts.RefundsDialog;
 import sers.ui.parts.RoundedButton;
 import sers.ui.parts.RoundedPanel;
@@ -96,7 +100,8 @@ public class AdminPage extends JFrame {
 
 	// The items behind each table, in the same order as its rows
 	private List<EnrollmentRow> requests = List.of(), enrolled = List.of(), irregular = List.of();
-	private List<Course> courses = List.of(), choices = List.of();
+	private List<Course> courses = List.of();
+	private List<CourseChoice> choices = List.of();
 	private List<DropRequest> dropRequests = List.of();
 	private Course editing; // the course on the Update form
 	private Enrollment irregularStudent; // the student on the Irregular Student Enrollment screen
@@ -161,7 +166,9 @@ public class AdminPage extends JFrame {
 	public void loadCM() {
 		attempt(() -> {
 			courses = CourseService.list(new Filter(chosen(cbProgram_1), chosen(cbYrLvl_3), chosen(cbSemester2), null));
-			Tables.fill(tableCM, courses, c -> new Object[] { c.code(), c.name(), c.semester(), c.yearLevel(), c.instructor(),
+			Map<String, Map<String, List<String>>> needs = PrerequisiteService.all();
+			Tables.fill(tableCM, courses, c -> new Object[] { c.code(), c.name(),
+					String.join(", ", needs.getOrDefault(c.program(), Map.of()).getOrDefault(c.code(), List.of())), c.semester(), c.yearLevel(), c.instructor(),
 					c.units(), c.schedule(), c.fee(), c.seats(), c.offered() ? "Yes" : "No" });
 		});
 	}
@@ -186,14 +193,18 @@ public class AdminPage extends JFrame {
 		});
 	}
 
-	/** Courses the irregular student can take, and which of them they already have. */
+	/** Courses of the irregular student's program, which of them they already have, and why they cannot take others. */
 	public void loadISE() {
 		attempt(() -> {
 			List<EnrolledCourse> mine = EnrollmentService.courses(irregularStudent.id());
 			added = mine.stream().map(c -> c.course().id()).collect(Collectors.toSet());
 			choices = EnrollmentService.choices(irregularStudent);
-			Tables.fill(tableISE, choices, c -> new Object[] { c.code(), c.name(), c.yearLevel(), c.instructor(), c.schedule(),
-					c.units(), c.seats(), added.contains(c.id()) ? "Added" : "" });
+			Tables.fill(tableISE, choices, choice -> {
+				Course c = choice.course();
+				String note = choice.problem() == null ? "" : choice.problem().replaceFirst("^already ", "");
+				return new Object[] { c.code(), c.name(), c.yearLevel(), c.instructor(), c.schedule(), c.units(), c.seats(),
+						added.contains(c.id()) ? "Added" : note };
+			});
 			int units = mine.stream().mapToInt(c -> c.course().units()).sum();
 			lblNoOfCoursesValue.setText(mine.size() + " (" + units + " units)");
 		});
@@ -272,11 +283,12 @@ public class AdminPage extends JFrame {
 
 	/** Adds the selected course to the irregular student, or takes it off again if they already have it. */
 	private void enrollInCourse() {
-		Course course = Tables.selected(tableISE, choices);
-		if (course == null) {
+		CourseChoice choice = Tables.selected(tableISE, choices);
+		if (choice == null) {
 			say("Please select a course first.");
 			return;
 		}
+		Course course = choice.course();
 		boolean remove = added.contains(course.id());
 		if (remove && !Dialogs.confirm(this, "This student already has " + course.code() + ". Remove it?")) {
 			return;
@@ -337,6 +349,20 @@ public class AdminPage extends JFrame {
 		tfUpSlots.setText(String.valueOf(c.slots()));
 		chkOffered.setSelected(c.offered());
 		switchPanel(panel_6_2);
+	}
+
+	private void openPrerequisites() {
+		Course course = Tables.selected(tableCM, courses);
+		if (course == null) {
+			say("Please select a course first.");
+			return;
+		}
+		attempt(() -> {
+			if (PrerequisiteDialog.show(this, course)) {
+				loadCM();
+				say("Prerequisites saved.");
+			}
+		});
 	}
 
 	private void addCourse() {
@@ -570,8 +596,9 @@ public class AdminPage extends JFrame {
 		lblDR.setFont(new Font("Book Antiqua", Font.PLAIN, 15));
 		lblDR.setBounds(5, 421, 155, 45);
 		panel_3.add(lblDR);
-		panel_3.add(sidebarLink("Refunds", 477, () -> attempt(() -> RefundsDialog.show(this))));
-		panel_3.add(sidebarLink("Enrollment Settings", 533, this::openSettings));
+		panel_3.add(sidebarLink("Grades", 477, () -> attempt(() -> GradesDialog.show(this))));
+		panel_3.add(sidebarLink("Refunds", 533, () -> attempt(() -> RefundsDialog.show(this))));
+		panel_3.add(sidebarLink("Enrollment Settings", 589, this::openSettings));
 		
 		lblES = new JLabel("Enrolled Students");
 		lblES.setOpaque(true);
@@ -1161,7 +1188,7 @@ public class AdminPage extends JFrame {
 			new Object[][] {
 			},
 			new String[] {
-				"Course Code", "Course Name", "Semester", "Year level", "Instructor", "Units", "Schedule", "Fees (Php)", "Slots", "Offered"
+				"Course Code", "Course Name", "Needs", "Semester", "Year level", "Instructor", "Units", "Schedule", "Fees (Php)", "Slots", "Offered"
 			}
 		));
 		tableCM.setFillsViewportHeight(true);
@@ -1226,6 +1253,29 @@ public class AdminPage extends JFrame {
 		btnAdd.setBounds(767, 82, 105, 31);
 		panel_6.add(btnAdd);
 		
+		RoundedButton btnPrerequisites = new RoundedButton("Prerequisites");
+		btnPrerequisites.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				btnPrerequisites.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+				btnPrerequisites.setBackground(new Color(110, 50, 0));
+			}
+			@Override
+			public void mouseExited(MouseEvent e) {
+				btnPrerequisites.setBackground(new Color(91, 44, 0));
+			}
+		});
+		btnPrerequisites.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				openPrerequisites();
+			}
+		});
+		btnPrerequisites.setForeground(Color.WHITE);
+		btnPrerequisites.setFont(new Font("Book Antiqua", Font.BOLD, 14));
+		btnPrerequisites.setBackground(new Color(91, 44, 0));
+		btnPrerequisites.setBounds(617, 82, 140, 31);
+		panel_6.add(btnPrerequisites);
+		
 		cbSemester2 = new JComboBox<Object>();
 		cbSemester2.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
@@ -1234,7 +1284,7 @@ public class AdminPage extends JFrame {
 		});
 		cbSemester2.setModel(new DefaultComboBoxModel<Object>(new String[] {"Semester", "1st Semester", "2nd Semester"}));
 		cbSemester2.setFont(new Font("Tahoma", Font.PLAIN, 13));
-		cbSemester2.setBounds(517, 83, 160, 30);
+		cbSemester2.setBounds(477, 83, 130, 30);
 		panel_6.add(cbSemester2);
 		
 		cbYrLvl_3 = new JComboBox<Object>();
@@ -1245,7 +1295,7 @@ public class AdminPage extends JFrame {
 		});
 		cbYrLvl_3.setModel(new DefaultComboBoxModel<Object>(new String[] {"Year Level", "1st Year", "2nd Year", "3rd Year", "4th Year"}));
 		cbYrLvl_3.setFont(new Font("Tahoma", Font.PLAIN, 13));
-		cbYrLvl_3.setBounds(347, 83, 160, 30);
+		cbYrLvl_3.setBounds(347, 83, 120, 30);
 		panel_6.add(cbYrLvl_3);
 		
 		panel_5 = new JPanel();
@@ -2191,7 +2241,7 @@ public class AdminPage extends JFrame {
 			new Object[][] {
 			},
 			new String[] {
-				"Course Code", "Course Name", "Year Level", "Instructor", "Schedule", "Units", "Slots", "Added"
+				"Course Code", "Course Name", "Year Level", "Instructor", "Schedule", "Units", "Slots", "Note"
 			}
 		));
 		scrollPane_1_1_1_1_1.setViewportView(tableISE);

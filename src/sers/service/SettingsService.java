@@ -16,7 +16,10 @@ public final class SettingsService {
 	}
 
 	public static Settings current() throws SQLException {
-		return Database.read(SettingsData::load);
+		return Database.read(con -> {
+			SettingsData.checkVersion(con);
+			return SettingsData.load(con);
+		});
 	}
 
 	/** The semester students can enroll in today. */

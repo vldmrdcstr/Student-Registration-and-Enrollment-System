@@ -77,6 +77,13 @@ public final class CourseData {
 				c.program(), c.yearLevel(), c.semester(), c.code(), c.id()) > 0;
 	}
 
+	/** The code as the program already writes it ("BSIT101"), or as typed if it is new. */
+	public static String spelling(Connection con, String program, String code, int exceptID) throws SQLException {
+		String known = Database.one(con, "SELECT coursecode FROM courses WHERE program = ? AND LOWER(coursecode) = LOWER(?) "
+				+ "AND courseid <> ? LIMIT 1", rs -> rs.getString(1), program, code, exceptID);
+		return known == null ? code : known;
+	}
+
 	/** True if any student who was not rejected has, or had, this course. */
 	public static boolean hasStudents(Connection con, int courseID) throws SQLException {
 		return Database.number(con, "SELECT COUNT(*) FROM applicant_courses ac JOIN enrollments e "

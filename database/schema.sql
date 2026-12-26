@@ -89,7 +89,19 @@ CREATE TABLE applicant_courses (
     dropreason         VARCHAR(255),
     enrollmentid       INTEGER NOT NULL REFERENCES enrollments (enrollmentid),
     fee                INTEGER NOT NULL,  -- price when enrolled, so later price changes do not alter old bills
+    grade              VARCHAR(4) CHECK (grade IN  -- empty until the grade is in
+        ('1.00', '1.25', '1.50', '1.75', '2.00', '2.25', '2.50', '2.75', '3.00', '5.00', 'INC')),
     CONSTRAINT applicant_courses_once UNIQUE (enrollmentid, courseid)
+);
+
+-- "needs" must be passed before "coursecode" can be taken. Uses codes, not course IDs, because the
+-- same course can be offered in both semesters.
+CREATE TABLE prerequisites (
+    program    VARCHAR(255) NOT NULL REFERENCES programs (program),
+    coursecode VARCHAR(100) NOT NULL,
+    needs      VARCHAR(100) NOT NULL,
+    PRIMARY KEY (program, coursecode, needs),
+    CHECK (coursecode <> needs)
 );
 
 -- Every payment. A refund is a negative amount.

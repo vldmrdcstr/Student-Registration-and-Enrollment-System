@@ -20,6 +20,11 @@ public final class SettingsData {
 						rs.getObject("dropuntil", LocalDate.class), rs.getInt("maxunits")));
 	}
 
+	/** Fails if the newest upgrade file was not run yet. */
+	public static void checkVersion(Connection con) throws SQLException {
+		Database.number(con, "SELECT COUNT(*) FROM prerequisites");
+	}
+
 	public static void save(Connection con, Settings s) throws SQLException {
 		Database.update(con, "UPDATE settings SET schoolyear = ?, semester = ?, opens = CAST(? AS date), "
 				+ "closes = CAST(? AS date), dropuntil = CAST(? AS date), maxunits = ?",

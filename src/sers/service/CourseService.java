@@ -7,6 +7,7 @@ import java.util.List;
 
 import sers.data.CourseData;
 import sers.data.Database;
+import sers.data.PrerequisiteData;
 import sers.model.Course;
 import sers.model.Filter;
 import sers.model.TimeSlot;
@@ -57,7 +58,8 @@ public final class CourseService {
 			}
 			return null;
 		});
-		return new Course(c.id(), c.program(), c.code().trim(), c.name().trim(), c.semester(), c.yearLevel(), c.instructor().trim(),
+		String code = Database.read(con -> CourseData.spelling(con, c.program(), c.code().trim(), c.id()));
+		return new Course(c.id(), c.program(), code, c.name().trim(), c.semester(), c.yearLevel(), c.instructor().trim(),
 				c.units(), c.day(), time.time(), c.room().trim(), c.fee(), c.slots(), c.offered(), c.taken());
 	}
 
@@ -97,10 +99,19 @@ public final class CourseService {
 	/** Saves a course that passed check(). A course with ID 0 is new. */
 	public static void save(Course course) throws SQLException {
 		Database.inTransaction((Connection con) -> {
-			if (course.id() == 0) {
+			Course old = CourseData.find(con, course.id());
+			if (old == null) {
 				CourseData.insert(con, course);
 			} else {
 				CourseData.update(con, course);
+				if (old.program().equals(course.program()) && !old.code().equals(course.code())) {
+					PrerequisiteData.rename(con, course.program(), old.code(), course.code());
+				}
+			}
+			PrerequisiteData.removeUnused(con);
+			PrerequisiteService.checkOrder(con, course.program());
+			if (old != null && !old.program().equals(course.program())) {
+				PrerequisiteService.checkOrder(con, old.program());
 			}
 			return null;
 		});

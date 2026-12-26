@@ -3,12 +3,12 @@
 A desktop app for registering and enrolling students, made as a school project (Group 1, 2024).
 It is written in Java with Swing (Eclipse WindowBuilder) and stores its data in PostgreSQL.
 
-**Students** can apply, sign in, enroll again every semester, see their schedule, certificate of registration
+**Students** can apply, sign in, enroll again every semester, see their schedule, grades, certificate of registration
 and fees, pay in parts, see their payment history, edit their profile, ask to drop a course, and reset their
 password by email.
 
-**The administrator** can open and close enrollment, accept or reject applicants, manage courses and their slots,
-choose courses for irregular students, approve drop requests, and record refunds.
+**The administrator** can open and close enrollment, accept or reject applicants, manage courses, their slots and
+prerequisites, enter grades, choose courses for irregular students, approve drop requests, and record refunds.
 
 ## What you need
 
@@ -31,9 +31,10 @@ Choose **one** of these.
 ### B. You already have a database from an older version
 
 1. Close the app. Then **back up first:** in pgAdmin, right-click `FinalProjectOOP`, choose **Backup...**, and save the file.
-2. Open the Query Tool and run the upgrade files **in this order**. Skip the first one if you already ran it.
+2. Open the Query Tool and run the upgrade files **in this order**. Skip the ones you already ran.
    1. `database/upgrade_1_original.sql`: from the original 2024 version. Used to be named `upgrade_original.sql`.
    2. `database/upgrade_2_semesters.sql`: lets students enroll every semester.
+   3. `database/upgrade_3_grades.sql`: adds grades and prerequisites.
 
 The upgrades keep your students, courses and payments. Old student passwords still work, and each one is
 replaced by a secure hash the first time that student signs in. After an upgrade, use only the newest version of
@@ -60,11 +61,27 @@ If Windows complains that a path is too long, move the project to a shorter fold
 - One person cannot apply twice. A rejected applicant sees the reason and can apply again.
 - Each course has a limited number of slots. A full or closed course takes nobody else.
 - Irregular students cannot get two courses at the same time, the same course twice, or too many units.
-- Returning students must pay their old balance first. After a 2nd semester they move up one year level.
-- A course can be dropped until the last day to drop, but not the only course left.
+- Returning students must pay their old balance first, and all their grades must be in.
+- A course can be dropped until the last day to drop, but not the only course left, or one that already has a grade.
 - Fees are kept as they were when the student enrolled, even if the course price changes later.
 - Students can pay in parts, but never more than they owe. Overpaid and rejected students appear under **Refunds**.
 - Saving a course warns if its room, instructor or class already has something at that time.
+
+### Grades and prerequisites
+
+- The administrator enters grades under **Grades**, one class at a time. The scale is 1.00 (highest) to 3.00
+  (lowest pass) in steps of 0.25, 5.00 (failed) and INC (incomplete). To use another scale, change
+  `src/sers/model/Grades.java` and the grade check in the database.
+- The general weighted average counts every grade with a number, weighted by units. A failed try still counts after
+  the course is passed.
+- Prerequisites are set under **Courses > Prerequisites**. There are none at first. A prerequisite must be offered in
+  an earlier semester of the program than the course that needs it.
+- Students who start in a higher year are not asked for courses from before they came.
+- A passed course is not given again. A failed or dropped one can be taken again.
+- Students who failed, dropped or skipped something, or miss a prerequisite, enroll as **Irregular**.
+  Once they have caught up, they can join a regular block again.
+- Students move up one year after a 2nd semester, or earlier if they passed everything in their year.
+  4th year students can keep enrolling until they have passed everything.
 
 ## How the code is organised
 
@@ -93,7 +110,10 @@ The enrollment rule tests **delete all students**, so they are skipped unless th
 
 ## Known limits
 
-- There are no grades yet, so the app cannot check prerequisites or whether a student passed.
+- `courses.sql` lists the same courses in both semesters of a year. A student who passes them all in one semester
+  therefore moves up right away. To avoid that, give each semester its own courses under **Courses**.
+- Changing a grade later does not undo an enrollment that was already approved.
+- Only the administrator can enter grades; there are no teacher accounts.
 - There is no waiting list, leave of absence or full withdrawal.
 - An irregular student's courses cannot be added to after **Finish** is clicked.
 - The windows have a fixed size and do not resize.

@@ -31,6 +31,11 @@ public final class Names {
 		return bracket < 0 ? yearLevel : yearLevel.substring(0, bracket);
 	}
 
+	/** 0 for the 1st semester of 1st year, 1 for the 2nd semester, 2 for the 1st semester of 2nd year, and so on. */
+	public static int position(String yearLevel, String semester) {
+		return (yearLevel.charAt(0) - '1') * 2 + (semester.startsWith("2") ? 1 : 0);
+	}
+
 	/** "BS in Information Technology - 1st Year" */
 	public static String programYear(String program, String yearLevel) {
 		return program.replace("Bachelor of Science", "BS") + " - " + shortYear(yearLevel);

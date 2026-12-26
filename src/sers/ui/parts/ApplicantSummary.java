@@ -56,7 +56,7 @@ public final class ApplicantSummary {
 	}
 
 	/** Shows typed text as text, even if it contains HTML such as &lt;b&gt;. */
-	private static String escape(String text) {
+	static String escape(String text) {
 		return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
 	}
 }

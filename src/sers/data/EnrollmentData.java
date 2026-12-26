@@ -96,13 +96,15 @@ public final class EnrollmentData {
 
 	// ---- Courses in an enrollment ----
 
-	private static EnrolledCourse readCourse(ResultSet rs) throws SQLException {
+	static final String COURSE_COLUMNS = "ac.applicant_courseid, ac.fee, ac.coursestatus, ac.dropreason, ac.grade, " + CourseData.COLUMNS;
+
+	static EnrolledCourse readCourse(ResultSet rs) throws SQLException {
 		return new EnrolledCourse(rs.getInt("applicant_courseid"), CourseData.read(rs), rs.getInt("fee"),
-				rs.getString("coursestatus"), rs.getString("dropreason"));
+				rs.getString("coursestatus"), rs.getString("dropreason"), rs.getString("grade"));
 	}
 
 	public static List<EnrolledCourse> courses(Connection con, int enrollmentID) throws SQLException {
-		return Database.list(con, "SELECT ac.applicant_courseid, ac.fee, ac.coursestatus, ac.dropreason, " + CourseData.COLUMNS
+		return Database.list(con, "SELECT " + COURSE_COLUMNS
 				+ " FROM applicant_courses ac JOIN courses c ON c.courseid = ac.courseid WHERE ac.enrollmentid = ? ORDER BY c.courseid",
 				EnrollmentData::readCourse, enrollmentID);
 	}
