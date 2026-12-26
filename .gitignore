@@ -1,9 +1,11 @@
 # Compiled classes (Eclipse rebuilds these)
 /bin/
+/out/
 *.class
 
 # Your private settings: database password, email password
 /config.properties
+/config.test.properties
 
 # OS / editor leftovers
 Thumbs.db
