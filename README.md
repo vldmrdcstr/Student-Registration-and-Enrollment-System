@@ -30,7 +30,7 @@ Choose **one** of these.
 
 ### B. You already have a database from an older version
 
-1. **Back it up first:** in pgAdmin, right-click `FinalProjectOOP`, choose **Backup...**, and save the file.
+1. Close the app. Then **back up first:** in pgAdmin, right-click `FinalProjectOOP`, choose **Backup...**, and save the file.
 2. Open the Query Tool and run the upgrade files **in this order**. Skip the first one if you already ran it.
    1. `database/upgrade_1_original.sql`: from the original 2024 version. Used to be named `upgrade_original.sql`.
    2. `database/upgrade_2_semesters.sql`: lets students enroll every semester.

@@ -11,7 +11,7 @@ import java.util.List;
 import sers.util.AppConfig;
 
 /**
- * Opens and closes database connections. Values always go in as parameters (the ? marks), never glued
+ * Connects to the database. One connection is kept open and used again, because connecting is slow. Values always go in as parameters (the ? marks), never glued
  * into the SQL text.
  */
 public final class Database {
@@ -24,6 +24,8 @@ public final class Database {
 		T run(Connection con) throws SQLException;
 	}
 
+	private static Connection idle; // open, but nobody is using it right now
+
 	private Database() {
 	}
 
@@ -34,26 +36,61 @@ public final class Database {
 				AppConfig.get("db.password", ""));
 	}
 
-	/** For reading: runs the work on one connection and closes it. */
+	/** For reading: runs the work on a connection. */
 	public static <T> T read(Work<T> work) throws SQLException {
-		try (Connection con = connect()) {
+		Connection con = take();
+		try {
 			return work.run(con);
+		} catch (SQLException e) {
+			con.close(); // it may be broken, so do not use it again
+			throw e;
+		} finally {
+			giveBack(con);
 		}
 	}
 
 	/** For changing things: either everything is saved or, after any error, nothing is. */
 	public static <T> T inTransaction(Work<T> work) throws SQLException {
-		try (Connection con = connect()) {
+		return read(con -> {
+			boolean saved = false;
 			con.setAutoCommit(false);
 			try {
 				T result = work.run(con);
 				con.commit();
+				saved = true;
 				return result;
-			} catch (SQLException | RuntimeException e) {
-				con.rollback();
-				throw e;
+			} finally {
+				if (!saved) {
+					con.rollback();
+				}
+				con.setAutoCommit(true);
+			}
+		});
+	}
+
+	private static Connection take() throws SQLException {
+		Connection con;
+		synchronized (Database.class) {
+			con = idle;
+			idle = null;
+		}
+		if (con != null && con.isValid(2)) {
+			return con;
+		}
+		if (con != null) {
+			con.close(); // PostgreSQL was restarted, for example
+		}
+		return connect();
+	}
+
+	private static void giveBack(Connection con) throws SQLException {
+		synchronized (Database.class) {
+			if (idle == null && !con.isClosed()) {
+				idle = con;
+				return;
 			}
 		}
+		con.close();
 	}
 
 	/** One object per row. */
