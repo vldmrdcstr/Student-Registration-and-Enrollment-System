@@ -1,0 +1,10 @@
+# Compiled classes (Eclipse rebuilds these)
+/bin/
+*.class
+
+# Your private settings: database password, email password
+/config.properties
+
+# OS / editor leftovers
+Thumbs.db
+.DS_Store
