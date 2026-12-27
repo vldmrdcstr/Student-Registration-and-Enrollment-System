@@ -189,3 +189,15 @@ The enrollment rule tests **delete all students**, so they are skipped unless th
 - Payments are only recorded; no real money is processed.
 - The app connects straight to the database, so anyone who has `config.properties` can read all the data.
   That is fine for a school project, but not for a real school.
+
+## License
+
+You may use, change and share this code, also in your own projects, as long as you keep the notice in
+[LICENSE](LICENSE) (MIT License). To make your own version, fork the repository or download it.
+
+These have their own licenses:
+
+- `src/images/login-bg.jpg`: photo by Keming Tan,
+  [from Unsplash](https://unsplash.com/photos/a-person-standing-in-front-of-a-large-brick-building-xMygEKgsnes)
+- `src/images/campus-bg.jpg`: [from Pixabay](https://pixabay.com/photos/university-china-kunming-6699377/)
+- The libraries in `lib/`: PostgreSQL JDBC Driver, Jakarta Mail and Jakarta Activation
